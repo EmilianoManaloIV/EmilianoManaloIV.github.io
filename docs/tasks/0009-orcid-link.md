@@ -4,7 +4,7 @@
 - **Requirements:** R-06, R-14
 - **Decisions:** ADR 0010
 - **Model:** main session
-- **PR:** pending
+- **PR:** [#40](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/40)
 
 ## Goal
 Show the owner's ORCID iD directly below the CV download on the About & CV page. The owner updates the résumé PDF separately.
