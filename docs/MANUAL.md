@@ -42,6 +42,7 @@ checks the file before deploying.
 - **Education and Experience:** each entry is a `### When | Title` line, such as `### 2023–2027 | B.S. Computer Science`, followed by a sentence or two. Add or remove entries, keeping at least one in each.
 - **Projects intro:** the sentence under the heading of your Projects page (`/projects/`).
 - **Links:** leave a social link empty, with nothing after the colon, to hide it everywhere. Email is required. If you change your email, [upload a CV](#update-your-cv) with the new address at the same time, or the update stops until you do.
+- **ORCID:** edit the `ORCID:` line under `## Links`. It appears below **Download CV (PDF)** on About & CV. Leave the line blank to hide it.
 - **If a change doesn't appear:** a mistake stops the update and your site stays as it was. Open the [Actions tab](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/actions), and the failed run says what to fix: a missing, duplicated, or misspelled heading, a bad link, or an extra paragraph. Fix it soon, because new posts, comments, and signatures also wait until the file is valid.
 
 ## At the conference: your QR card

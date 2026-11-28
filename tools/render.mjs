@@ -636,8 +636,8 @@ export const SITE_TEXT = [
   ["Experience", "experience", "entries"],
   ["Projects intro", "projects-intro", "inline"],
 ];
-// Links: Email is required; a blank social link removes it from every page.
-export const SITE_LINKS = ["Email", "LinkedIn", "Instagram", "X", "GitHub"];
+// Links: Email is required; blank profile links are omitted.
+export const SITE_LINKS = ["Email", "LinkedIn", "Instagram", "X", "GitHub", "ORCID"];
 
 // Splits the file into sections ("## Name") and their "### " entries. HTML comments
 // are guidance for the editor and are dropped. A heading used twice is recorded in

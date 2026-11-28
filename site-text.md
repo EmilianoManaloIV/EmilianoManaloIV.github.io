@@ -27,6 +27,7 @@ LinkedIn: https://www.linkedin.com/in/emiliano-manalo-iv/
 Instagram: https://www.instagram.com/epmanaloiv/
 X: https://x.com/EPolyGen
 GitHub: https://github.com/EmilianoManaloIV
+ORCID: https://orcid.org/0009-0001-7295-2911
 
 ## Home subtitle
 Aspiring Creative Technologist, Technical Artist, And Software Engineer
