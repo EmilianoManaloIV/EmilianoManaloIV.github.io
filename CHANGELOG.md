@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-28 (round 31) · Add ORCID to About & CV (task 0009, ADR 0010)
+
+**Asked.** Link the owner's ORCID record from the website's CV section.
+
+**Added.** The About & CV page shows the ORCID link below the PDF download. The owner can edit or hide it from the `ORCID:` line in `site-text.md`.
+
+**Changed after the review.** Documented the optional About-only entry in ADR 0010.
+
+**Checked.** Tested the exact destination, CV placement, and blank or missing values. The browser check covered 320, 375, 800, 1280, and 1600 px in both themes with motion on and off. Offline 217 tests (215 passed, one skipped, one todo), fixture 242 (241 passed, one todo), live 232 (230 passed, one skipped, one todo). JavaScript totaled 19,968 bytes gzipped and the largest page was about 142 KB.
+
 ## 2026-11-26 (round 30) · Attach article photos to LinkedIn and X (task 0008, ADR 0020)
 
 **Asked.** “Shouldn't LinkedIn and X also get photo post systems too?”

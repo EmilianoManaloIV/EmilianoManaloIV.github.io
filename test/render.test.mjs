@@ -480,6 +480,23 @@ test("site text: pages get the text, links, and email, and lose the markers", ()
   assert.throws(() => applySiteText('<p data-text="nope">x</p>', site), /unknown data-text="nope"/);
 });
 
+test("an optional ORCID entry fills the record link and hides its list item when blank or missing (task 0009)", () => {
+  const id = "0000-0002-1825-0097";
+  const record = "https://orcid.org/" + id;
+  const page = '<ul><li>ORCID iD <a href="old" data-link="orcid" data-link-text>old</a></li><li>Other profile</li></ul>';
+
+  const configured = readSiteText(siteFile({}, { ORCID: record }));
+  assert.equal(configured.links.orcid, record);
+  assert.equal(applySiteText(page, configured),
+    `<ul><li>ORCID iD <a href="${record}">orcid.org/${id}</a></li><li>Other profile</li></ul>`);
+
+  for (const links of [{ ORCID: " " }, {}]) {
+    const unconfigured = readSiteText(siteFile({}, links));
+    assert.equal(unconfigured.links.orcid, "");
+    assert.equal(applySiteText(page, unconfigured), "<ul><li>Other profile</li></ul>");
+  }
+});
+
 test("site text: the contact card gets the email and LinkedIn", () => {
   const vcf = "BEGIN:VCARD\nEMAIL;TYPE=INTERNET:TODO@example.com\nEND:VCARD\n";
   const out = applyVcard(vcf, readSiteText(siteFile()));

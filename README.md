@@ -79,6 +79,7 @@ The owner workflow is in the [manual](docs/MANUAL.md#announce-an-rd-post-on-soci
 - **3D models:** turn the teapot at the bottom of every page, or the VR headset on the R&D page, by dragging or with the arrow keys. **Reset view** or the Home key puts it back.
 - **Wayfinding:** a thin bar across the top fills as you scroll. On a phone, a bar names the home-page section you're in. On big screens, faint margin labels name the subpage section you're reading.
 - **Settings:** the **Motion** button stops every animation, and **Dark mode** switches themes. The site remembers both choices.
+- **[About & CV](https://emilianomanaloiv.github.io/about/#cv):** download my CV or open my ORCID record.
 - **Guestbook:** visitors can sign it with a GitHub account, old-internet style.
 - **[QR card](https://emilianomanaloiv.github.io/card/):** the page I hold up at conferences.
 
@@ -103,7 +104,7 @@ You need Node (24, as CI uses). Python is used only to serve the preview.
 ```bash
 node tools/build.mjs --offline                                # build _site/ without posts
 node tools/build.mjs --fixture test/fixtures/discussions.json # build with sample posts and comments
-node --test                                                   # 240 tests on the sample build, including one todo
+node --test                                                   # 242 tests on the sample build, including one todo
 py -m http.server 8000 --directory _site                      # preview at http://localhost:8000
 ```
 

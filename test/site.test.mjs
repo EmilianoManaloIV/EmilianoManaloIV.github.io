@@ -949,6 +949,31 @@ test("the About page offers the CV as a download, with no empty state or TODO, a
   }
 });
 
+test("the About CV section shows the owner's ORCID record below the PDF download (task 0009)", () => {
+  const about = "about/index.html";
+  const section = /<section id="cv"[\s\S]*?<\/section>/.exec(html(about))?.[0];
+  assert.ok(section, "the CV section is missing");
+
+  const { links } = readSiteText(source("site-text.md"));
+  if (!links.orcid) {
+    assert.doesNotMatch(section, /ORCID iD|orcid\.org/i);
+    return;
+  }
+
+  const record = escapeHtml(links.orcid);
+  const label = escapeHtml(links.orcid.replace(/^https:\/\/(www\.)?/i, "").replace(/\/$/, ""));
+  const download = section.indexOf(`href="/${CV}"`);
+  assert.ok(download >= 0, "the CV download is missing");
+  assert.ok(section.indexOf(`<a href="${record}">${label}</a>`) > download,
+    "the visible ORCID link should follow the CV download");
+
+  for (const page of allPages) {
+    const matchingLinks = attrs(html(page), "href").filter((href) => href === record);
+    assert.equal(matchingLinks.length, page === about ? 1 : 0, `${page}: the ORCID link belongs only in the About CV section`);
+  }
+  assert.ok(!read("emiliano-manalo.vcf").includes(links.orcid), "the contact card should not include ORCID");
+});
+
 test("the built site holds the CV PDF: a real PDF, one page, under 1 MB (task 0003)", () => {
   assert.ok(existsSync(join(site, CV)), `${CV} missing from the build`);
   const buffer = readFileSync(join(site, CV));

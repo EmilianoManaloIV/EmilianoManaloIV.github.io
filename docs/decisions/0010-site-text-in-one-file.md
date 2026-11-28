@@ -47,3 +47,8 @@ All of that copy lives in **`site-text.md`** at the repository root: labelled `#
 - **One file to edit:** the owner changes `site-text.md` and the site updates within about a minute.
 - **New editable text:** making more text editable means adding a section to `SITE_TEXT` in `tools/render.mjs`, a `data-text` attribute in the page, and the section in the file.
 - **No visible change yet:** the first version of the file holds the exact text the pages had, TODOs included, so this change alone alters nothing on the site except adding the LinkedIn address to the contact card.
+
+## Amendment (2026-11-28, task 0009)
+
+`## Links` also accepts an optional `ORCID:` URL. The About site's CV section uses it for the link
+below the PDF download. A blank or missing value uses the existing list-item removal rule.
