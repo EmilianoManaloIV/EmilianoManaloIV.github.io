@@ -4,7 +4,7 @@
 - **Requirements:** R-06, Q-04
 - **Decisions:** ADR 0010
 - **Model:** main session
-- **PR:** [Editable landing copy](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pulls?q=is%3Apr+head%3Atask%2F0012-editable-landing-copy)
+- **PR:** [#43](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/43)
 
 ## Goal
 Let the owner edit R&D landing copy, Guestbook copy, the Projects empty
