@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-29 (round 34) · Make R&D and shared site copy editable (task 0012, ADR 0010)
+
+**Asked.** “Integrate page into site-text.md and other text that may look to be modifiable in the future.”
+
+**Changed.** The R&D and Guestbook landing copy, the shared Projects empty message, and the footer tagline can be edited in `site-text.md`. The existing wording and layout carry over.
+
+**Changed after the review.** A separate fixture build verified that populated Projects lists omit the empty message even when its Markdown and source fallbacks use different wording from the original.
+
+**Checked.** Tests cover sample edits, Markdown links, a multi-paragraph explanation, conditional empty messages, and shared footers. Offline 222 tests (220 passed, one skipped, one todo), fixture 247 (246 passed, one todo), live 237 (235 passed, one skipped, one todo). Chrome verified empty and populated lists at 375 and 1280 px. JavaScript totaled 19,671 bytes gzipped, and the largest page was about 142 KB.
+
 ## 2026-11-29 (round 33) · Simplify the desktop ERC strip (task 0011, ADR 0016 and 0017)
 
 **Asked.** “Seems to get squished. Would this graphic be necessary or should be removed based on HCI website research?”

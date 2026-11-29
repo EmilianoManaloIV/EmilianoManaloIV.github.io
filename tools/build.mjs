@@ -381,16 +381,16 @@ async function build() {
   projects.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   // Empty states are removed here too, not only by CSS :has(), so older browsers never
   // show "on their way" under real cards or a heading over an empty list.
-  const noProjects = '<p class="empty-state">Projects are on their way.</p>';
+  const noProjects = /<p class="empty-state" data-text="projects-empty">[\s\S]*?<\/p>/;
   // The Projects page lists them all; its tesseract is FIG. 02.1, so cards start at 02.2 (ADR 0019).
   const listFile = join(out, "projects", "index.html");
   let list = r.insertAt(readFileSync(listFile, "utf8"), "<!-- PROJECTS -->", projects.map((p, i) => r.projectCard(p, i + 1)).join("\n        "));
-  if (projects.length) list = r.insertAt(list, noProjects, "");
+  if (projects.length) list = list.replace(noProjects, "");
   write(listFile, list);
   // The home page previews the two newest, and links to the rest only when there are any.
   const homeFile = join(out, "index.html");
   let home = r.insertAt(readFileSync(homeFile, "utf8"), "<!-- PROJECTS -->", projects.slice(0, 2).map(r.projectCard).join("\n        "));
-  home = projects.length ? r.insertAt(home, noProjects, "") : r.insertAt(home, '<p class="all-projects"><a class="tag tag-link" href="/projects/">All projects</a></p>', "");
+  home = projects.length ? home.replace(noProjects, "") : r.insertAt(home, '<p class="all-projects"><a class="tag tag-link" href="/projects/">All projects</a></p>', "");
   write(homeFile, home);
   const aboutFile = join(out, "about", "index.html");
   const skills = r.skillsList(projects);

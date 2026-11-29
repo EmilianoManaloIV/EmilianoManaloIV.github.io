@@ -21,7 +21,7 @@ For how the site was made and how it works inside, see the [README](../README.md
 
 ## Edit your site text
 
-Your bio, values, education, experience, email, and social links all live in one file: [`site-text.md`](../site-text.md).
+Your bio, values, education, experience, landing page copy, footer tagline, and contact links live in [`site-text.md`](../site-text.md).
 
 **From a phone or a computer:**
 
@@ -40,7 +40,10 @@ checks the file before deploying.
 **Tips:**
 - **Formatting:** `*italic*`, `**bold**`, and `[link text](https://example.com)` work. Most sections are a single paragraph. **About story** can have several, with a blank line between them. Bullet lists aren't supported.
 - **Education and Experience:** each entry is a `### When | Title` line, such as `### 2023–2027 | B.S. Computer Science`, followed by a sentence or two. Add or remove entries, keeping at least one in each.
-- **Projects intro:** the sentence under the heading of your Projects page (`/projects/`).
+- **Projects intro** appears under the Projects page heading. **Projects empty state** is shared by the home and Projects pages and appears when there are no projects.
+- **R&D intro** appears under the R&D page heading. **R&D empty state** appears when there are no posts. Keep the Discussions link in Markdown if you want readers to follow it. **R&D how this works** can have several paragraphs. Edit individual posts in GitHub Discussions.
+- **Guestbook intro** appears under the Guestbook heading. **Guestbook empty state** appears when there are no signatures.
+- **Footer tagline** appears on every page with the shared footer, including articles and project write-ups.
 - **Links:** leave a social link empty, with nothing after the colon, to hide it everywhere. Email is required. If you change your email, [upload a CV](#update-your-cv) with the new address at the same time, or the update stops until you do.
 - **ORCID:** edit the `ORCID:` line under `## Links`. It appears below **Download CV (PDF)** on About & CV. Leave the line blank to hide it.
 - **Ethics references** live under `## Ethics and professional practice`. Leave a blank line between paragraphs and use `[title](https://example.com)` for each source link.
