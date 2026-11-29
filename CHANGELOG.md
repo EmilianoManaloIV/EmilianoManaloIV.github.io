@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-29 (round 36) · Add photo galleries to R&D social posts (task 0014, ADR 0020)
+
+**Asked.** Include multiple photos in the actual social post and keep the LinkedIn article card available.
+
+**Added.** X posts can attach four photos, and Instagram carousels can include 20. The LinkedIn gallery label selects up to 20 photos. The workflow preview shows the chosen format and images.
+
+**Changed after the review.** The build reads later pages of Discussion labels, and X and Instagram can proceed while LinkedIn waits for its gallery setting.
+
+**Checked.** Tests cover order, limits, format filtering, duplicates, live media failures, LinkedIn label changes, and publishing replays. Offline 233 tests (231 passed, one skipped, one todo), fixture 258 (257 passed, one todo), live 248 (246 passed, one skipped, one todo). JavaScript totaled 19,671 bytes gzipped, and the largest page was about 142 KB.
+
 ## 2026-11-29 (round 35) · Give R&D articles social link cards (task 0013, ADR 0011 and 0020)
 
 **Asked.** Use an article-specific LinkedIn card like the screenshot and check what X and Instagram can support.

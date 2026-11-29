@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import * as r from "./render.mjs";
 import { qrSvg } from "./qr.mjs";
-import { COVER, revisionMarker, socialCandidate, wantsSocial } from "./social.mjs";
+import { COVER, revisionMarker, socialCandidate, wantsLinkedInGallery, wantsSocial } from "./social.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://emilianomanaloiv.github.io";
@@ -100,10 +100,10 @@ async function fetchDiscussions() {
   } while (cursor);
   const guestbook = r.findGuestbook(all);
   for (const discussion of all.filter((d) => r.isPost(d) || r.isProject(d) || d === guestbook)) {
-    if (socialManifest && r.isPost(discussion) && !wantsSocial(discussion)) {
+    if (socialManifest && r.isPost(discussion)) {
       try {
         let { pageInfo } = discussion.labels;
-        while (pageInfo.hasNextPage && !wantsSocial(discussion)) {
+        while (pageInfo.hasNextPage && !(wantsSocial(discussion) && wantsLinkedInGallery(discussion))) {
           const { repository } = await graphql(auth, MORE_LABELS, { owner, name, number: discussion.number, after: pageInfo.endCursor });
           if (!repository.discussion) break;
           discussion.labels.nodes.push(...repository.discussion.labels.nodes);
@@ -253,9 +253,15 @@ function prepareSocial(post, article, media, dir) {
   const candidate = socialCandidate(post, article, media, SITE);
   if (!candidate) return null;
   let instagramBytes;
-  for (const photo of new Set([candidate.image, ...Object.values(candidate.images ?? {})])) {
+  const photos = new Set([candidate.image, ...Object.values(candidate.images ?? {}), ...Object.values(candidate.galleries ?? {}).flat()]);
+  const localized = new Map();
+  for (const photo of photos) {
     const useCover = photo.url === SITE + COVER;
     const source = basename(photo.url);
+    if (localized.has(source)) {
+      photo.url = localized.get(source);
+      continue;
+    }
     const bytes = readFileSync(useCover ? join(out, COVER) : join(dir, source));
     if (photo === candidate.image) instagramBytes = bytes;
     if (!useCover) {
@@ -265,6 +271,20 @@ function prepareSocial(post, article, media, dir) {
       write(join(dir, file), bytes);
       photo.url = SITE + post.path + file;
     }
+    localized.set(source, photo.url);
+  }
+  if (candidate.galleries) {
+    for (const [channel, entries] of Object.entries(candidate.galleries)) {
+      const seen = new Set();
+      const unique = entries.filter(({ url }) => {
+        if (seen.has(url)) return false;
+        seen.add(url);
+        return true;
+      });
+      if (unique.length > 1) candidate.galleries[channel] = unique;
+      else delete candidate.galleries[channel];
+    }
+    if (!Object.keys(candidate.galleries).length) delete candidate.galleries;
   }
   candidate.revision = createHash("sha256").update(JSON.stringify(candidate)).update(instagramBytes).digest("hex");
   return candidate;
