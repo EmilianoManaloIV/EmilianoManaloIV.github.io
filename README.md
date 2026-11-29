@@ -66,7 +66,7 @@ The owner workflow is in the [manual](docs/MANUAL.md#announce-an-rd-post-on-soci
   - The card's page prints as a badge insert.
   - Visitors can save my contact as a vCard.
   - The build also writes the sitemap and `robots.txt`, and fills the vCard from `site-text.md`.
-- **All my text in one file,** [`site-text.md`](site-text.md), editable on GitHub from a phone. The build validates it and fails with a plain-language message if something's wrong, leaving the last good site live.
+- **Editable site copy** lives in [`site-text.md`](site-text.md), including the R&D and Guestbook introductions, empty messages, and the shared footer tagline. The build validates the file before deployment.
 - **Accessibility and resilience, enforced by tests:**
   - WCAG AA contrast, computed from the design tokens in both themes;
   - all motion pausable, and paused by default under reduced motion;
@@ -105,7 +105,7 @@ You need Node (24, as CI uses). Python is used only to serve the preview.
 ```bash
 node tools/build.mjs --offline                                # build _site/ without posts
 node tools/build.mjs --fixture test/fixtures/discussions.json # build with sample posts and comments
-node --test                                                   # 244 tests on the sample build, including one todo
+node --test                                                   # 247 tests on the sample build, including one todo
 py -m http.server 8000 --directory _site                      # preview at http://localhost:8000
 ```
 

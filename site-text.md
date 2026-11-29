@@ -8,8 +8,8 @@
   - Keep every "## Heading" line exactly as it is (one of each). The text under
     it is yours.
   - Most sections are one paragraph. "About story", "How this site was made",
-    and "Ethics and professional practice" can have several. Leave a blank
-    line between paragraphs.
+    "Ethics and professional practice", and "R&D how this works" can have
+    several. Leave a blank line between paragraphs.
   - Formatting: *italic*, **bold**, and [link text](https://example.com).
     Bullet lists aren't supported; write sentences instead.
   - Education and Experience: one "### When | Title" line per entry, then a
@@ -108,3 +108,24 @@ Created technical guidelines, design schemas, and interactive experiences in VRC
 ## Projects intro
 <!-- One paragraph under the heading of the Projects page (/projects/). -->
 Things I've built, from tools to games, each with the story behind it.
+
+## Projects empty state
+Projects are on their way.
+
+## R&D intro
+Notes on what I'm learning, researching, and want to discuss. Research and development, in the open.
+
+## R&D empty state
+First entries coming soon. Meanwhile, start or join a conversation in [GitHub Discussions](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions).
+
+## R&D how this works
+Each entry is a short write-up of something I learned, tried, or am still figuring out. Every entry ends with a link to its own discussion thread on GitHub, where questions, corrections, and counterpoints are welcome.
+
+## Guestbook intro
+Thanks for stopping by. Leave a note, say where we met, or just say hi.
+
+## Guestbook empty state
+No signatures yet. Be the first!
+
+## Footer tagline
+Blending Engineering Practices With Art

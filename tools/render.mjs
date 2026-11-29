@@ -636,6 +636,13 @@ export const SITE_TEXT = [
   ["Education", "education", "entries"],
   ["Experience", "experience", "entries"],
   ["Projects intro", "projects-intro", "inline"],
+  ["Projects empty state", "projects-empty", "inline"],
+  ["R&D intro", "rd-intro", "inline"],
+  ["R&D empty state", "rd-empty", "inline"],
+  ["R&D how this works", "rd-how", "block"],
+  ["Guestbook intro", "guestbook-intro", "inline"],
+  ["Guestbook empty state", "guestbook-empty", "inline"],
+  ["Footer tagline", "footer-tagline", "inline"],
 ];
 // Links: Email is required; blank profile links are omitted.
 export const SITE_LINKS = ["Email", "LinkedIn", "Instagram", "X", "GitHub", "ORCID"];

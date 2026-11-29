@@ -565,6 +565,43 @@ test("site text: the Projects page's intro is a one-paragraph field that fills i
   assert.ok(readSiteText(readFileSync(new URL("../site-text.md", import.meta.url), "utf8")).fields["projects-intro"]);
 });
 
+test("owner edits replace landing and footer copy, with a link and separate R&D paragraphs (task 0012)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const site = readSiteText(siteFile({
+    "Projects empty state": "New projects are in progress.",
+    "R&D intro": "Notes from experiments.",
+    "R&D empty state": "Join the [research discussion](https://example.com/research?topic=notes&sort=new).",
+    "R&D how this works": "I share experiment results.\n\nCorrections are **welcome**.",
+    "Guestbook intro": "Leave a note about where we met.",
+    "Guestbook empty state": "Add the first signature.",
+    "Footer tagline": "Engineering and art, together.",
+  }));
+
+  const checks = [
+    ["index.html", ['<p class="empty-state">New projects are in progress.</p>']],
+    ["projects/index.html", ['<p class="empty-state">New projects are in progress.</p>']],
+    ["rd/index.html", [
+      '<p class="lede">Notes from experiments.</p>',
+      '<p class="empty-state">Join the <a href="https://example.com/research?topic=notes&amp;sort=new">research discussion</a>.</p>',
+      /<div class="prose">\s*<p>I share experiment results\.<\/p>\s*<p>Corrections are <strong>welcome<\/strong>\.<\/p>\s*<\/div>/,
+    ]],
+    ["guestbook/index.html", [
+      '<p class="lede">Leave a note about where we met.</p>',
+      '<p class="empty-state">Add the first signature.</p>',
+    ]],
+    ...["404.html", "about/index.html", "card/index.html", "templates/project.html", "templates/rd-post.html"].map((page) => [page, []]),
+  ];
+  for (const [page, expected] of checks) {
+    const out = applySiteText(readFileSync(new URL("../" + page, import.meta.url), "utf8"), site);
+    const footer = out.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)?.[0] ?? "";
+    assert.ok(footer.includes('<p class="footer-tagline">Engineering and art, together.</p>'), page);
+    for (const markup of expected) {
+      if (typeof markup === "string") assert.ok(out.includes(markup), `${page}: ${markup}`);
+      else assert.match(out, markup, page);
+    }
+  }
+});
+
 // == Launch polish (ADR 0011)
 
 test("preview and touch-icon tags appear only for images that exist", () => {

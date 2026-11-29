@@ -32,6 +32,7 @@ task 0001 were back-filled from the pull requests that fixed them (ADR 0018) and
 | Readers had to leave LinkedIn or X to see an article photo. | Each channel attaches a compatible article photo and includes the link to read the full piece (task 0008, ADR 0020). |
 | The About page described an interest in ethical technology without pointing visitors to professional guidance. | The About page links to four annotated references for software engineering, computing, art, and AI (task 0010, ADR 0010). |
 | The decorative ERC strip crowded the Values section on phones and tablets. | Values leads on smaller screens. The static Figma strip appears at 1280 px and up (task 0011, ADR 0016 and 0017). |
+| Updating the R&D introduction or shared footer tagline required editing HTML. | The R&D and Guestbook landing copy, Projects empty message, and footer tagline are editable in `site-text.md` (task 0012, ADR 0010). |
 
 ## Known
 

@@ -441,14 +441,19 @@ test("the Projects page lists every project, newest first, and the home page pre
   const days = list.map((path) => html(`${path.slice(1)}index.html`).match(/<time datetime="(\d{4}-\d{2}-\d{2})">/)[1]);
   assert.deepEqual(days, [...days].sort().reverse(), "newest first");
   const link = '<a class="tag tag-link" href="/projects/">All projects</a>';
-  const emptyState = '<p class="empty-state">Projects are on their way.</p>';
+  const { fields } = readSiteText(source("site-text.md"));
+  assert.ok(fields["projects-empty"], "the owner can edit the Projects empty message");
+  for (const [page, section] of [["index.html", "projects"], ["projects/index.html", "all"]]) {
+    const projects = html(page).match(new RegExp('<section id="' + section + '"[^>]*>([\\s\\S]*?)</section>'))?.[1] ?? "";
+    if (list.length) {
+      assert.doesNotMatch(html(page), /<p\b[^>]*class="[^"]*\bempty-state\b/, `${page}: no empty message alongside project cards`);
+    } else {
+      assert.ok(projects.includes(`<p class="empty-state">${fields["projects-empty"]}</p>`), `${page}: the Projects section shows the owner's empty message`);
+    }
+  }
   if (list.length) {
     assert.equal(home.split(link).length - 1, 1, "the home page links to /projects/ once");
-    assert.ok(!home.includes(emptyState) && !html("projects/index.html").includes(emptyState), "no empty state next to real cards");
   } else {
-    // The offline build: nothing to show, nothing to link to.
-    assert.ok(home.includes(emptyState), "the home page shows its empty state");
-    assert.ok(html("projects/index.html").includes(emptyState), "so does /projects/");
     assert.ok(!home.includes("all-projects") && !home.includes('href="/projects/">All projects'), "no link to an empty list");
     assert.match(html("projects/index.html"), /<div class="project-list">\s*<\/div>/, "the list is empty");
   }
@@ -509,6 +514,48 @@ test("the Projects page is in the sitemap and its intro comes from site-text.md 
   assert.match(source("site-text.md"), /^## Projects intro$/m);
   assert.ok(html("projects/index.html").includes(`<p class="lede">${fields["projects-intro"]}</p>`), "the lede is the owner's text");
   assert.doesNotMatch(read("projects/index.html"), /data-text/, "the marker is filled and removed");
+});
+
+test("R&D and Guestbook show the owner's landing copy and only display empty messages for empty lists (task 0012)", () => {
+  const { fields } = readSiteText(source("site-text.md"));
+  const css = read("styles.css");
+  for (const [key, listClass] of [["rd", "post-list"], ["guestbook", "guestbook-list"]]) {
+    const page = `${key}/index.html`;
+    const text = html(page);
+    const hero = text.match(new RegExp('<section id="' + key + '"[^>]*>[\\s\\S]*?</section>'))?.[0] ?? "";
+    const entries = text.match(/<section id="entries"[\s\S]*?<\/section>/)?.[0] ?? "";
+    const intro = fields[key + "-intro"];
+    const empty = fields[key + "-empty"];
+    assert.ok(intro && hero.includes(`<p class="lede">${intro}</p>`), `${page}: the hero shows the owner's introduction`);
+    assert.ok(empty, `${page}: the owner can edit the empty message`);
+
+    const list = entries.match(new RegExp('<ol class="' + listClass + '"[^>]*>([\\s\\S]*?)</ol>(\\s*<p class="empty-state">([\\s\\S]*?)</p>)?'));
+    assert.ok(list, `${page}: the entries section contains its list`);
+    const messages = entries.match(/<p class="empty-state">/g) ?? [];
+    assert.equal(messages.length, list[2] ? 1 : 0, `${page}: any empty message must immediately follow the list`);
+    if (!/<li\b/.test(list[1])) {
+      assert.equal(list[1].trim(), "", `${page}: no entries`);
+      assert.equal(list[3], empty, `${page}: the owner's empty message follows the empty list`);
+    } else if (list[2]) {
+      // The adjacent message stays in the markup and CSS hides it when the list has entries.
+      assert.equal(list[3], empty, page);
+      assert.match(css, new RegExp('\\.' + listClass + ':has\\(li\\)\\s*\\+\\s*\\.empty-state\\s*\\{\\s*display:\\s*none\\s*;'), page);
+    }
+  }
+
+  const how = html("rd/index.html").match(/<section id="how"[\s\S]*?<\/section>/)?.[0] ?? "";
+  const prose = how.match(/<div class="prose">([\s\S]*?)<\/div>/)?.[1]?.trim();
+  assert.ok(fields["rd-how"], "the owner can edit the R&D explanation");
+  assert.equal(prose, fields["rd-how"].trim(), "the R&D explanation appears under How this works");
+});
+
+test("every shared footer shows the owner's tagline (task 0012)", () => {
+  const { fields } = readSiteText(source("site-text.md"));
+  assert.ok(fields["footer-tagline"], "the owner can edit the footer tagline");
+  for (const page of pages) {
+    const footer = html(page).match(/<footer class="site-footer">[\s\S]*?<\/footer>/)?.[0] ?? "";
+    assert.ok(footer.includes(`<p class="footer-tagline">${fields["footer-tagline"]}</p>`), `${page}: the shared footer shows the owner's tagline`);
+  }
 });
 
 test("guestbook links to GitHub Discussions and explains signing", () => {

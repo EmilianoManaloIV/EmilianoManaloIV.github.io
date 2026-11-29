@@ -52,3 +52,10 @@ All of that copy lives in **`site-text.md`** at the repository root: labelled `#
 
 `## Links` also accepts an optional `ORCID:` URL. The About site's CV section uses it for the link
 below the PDF download. A blank or missing value uses the existing list-item removal rule.
+
+## Amendment (2026-11-29, task 0012)
+
+The R&D and Guestbook landing copy, the shared Projects empty message, and the
+footer tagline use the same editable fields. The R&D explanation supports
+multiple paragraphs. The Projects build removes a populated list's empty
+message using its field marker so removal stays independent of the wording.
