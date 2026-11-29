@@ -460,34 +460,6 @@ function tickClock() {
   clockTimer = setTimeout(tickClock, 1000 - (Date.now() % 1000));
 }
 
-// == Barcode row (ADR 0016): it decodes like the headline each time it arrives on
-// screen while motion is on. Its real text is in the markup, so it reads without JS.
-
-const codes = [...document.querySelectorAll("[data-decode]")];
-const codeTexts = codes.map((el) => el.textContent);
-let codeTimer = 0;
-
-function decodeCodes(start) {
-  const done = decodeStep(codes, codeTexts, performance.now() - start, (i, c) => i * 60 + c * 35 + 80);
-  codeTimer = done ? 0 : setTimeout(() => decodeCodes(start), 40);
-}
-
-function restoreCodes() {
-  clearTimeout(codeTimer);
-  codeTimer = 0;
-  codes.forEach((el, i) => (el.textContent = codeTexts[i]));
-}
-
-const strip = document.querySelector(".barcode-strip");
-if (strip && codes.length) {
-  new IntersectionObserver(
-    (entries) => {
-      if (entries.at(-1).isIntersecting && motion && !document.hidden && !codeTimer) decodeCodes(performance.now());
-    },
-    { threshold: 0.6 },
-  ).observe(strip);
-}
-
 // == One gate for all motion
 // Everything moves only when motion is on, the tab is visible, and its element is on screen.
 
@@ -525,8 +497,6 @@ function schedule() {
     clearTimeout(clockTimer);
     clockTimer = 0;
   }
-  // Pausing mid-decode puts the real text straight back.
-  if (!awake && codeTimer) restoreCodes();
 }
 
 const resizer = new ResizeObserver((entries) => {

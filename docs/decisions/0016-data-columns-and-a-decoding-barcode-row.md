@@ -50,3 +50,14 @@ The owner chose:
 
 - **Cost:** the data columns add about 1 KB of gzipped JavaScript. The timers run only while their block is on screen and motion is on.
 - **Change in one place:** the column kinds are one table (`kinds` in `main.js`). Adding a kind means one entry there, plus the list in the site test.
+
+## Amendment (2026-11-29, task 0011)
+
+The decorative barcode strip is now static and visible only at the desktop
+breakpoint (1280 px and up). The headline keeps its decode effect.
+The Values text leads on phones and tablets. The desktop strip retains the
+Figma composition with room for its small labels and markers.
+[Tuch et al.](https://research.google/pubs/the-role-of-visual-complexity-and-prototypicality-regarding-first-impression-of-websites-working-towards-understanding-aesthetic-judgments/)
+found that whole-page visual complexity affects first impressions.
+[W3C's reflow guidance](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+informs the narrow-screen checks for the Values content.
