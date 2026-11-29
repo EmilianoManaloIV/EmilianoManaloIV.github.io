@@ -4,7 +4,7 @@
 - **Requirements:** Q-01, Q-04
 - **Decisions:** ADR 0020, as amended
 - **Model:** main session
-- **PR:** [R&D social photo galleries](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pulls?q=is%3Apr+head%3Atask%2F0014-social-photo-galleries)
+- **PR:** [#47](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/47)
 
 ## Goal
 Photos from an R&D article can appear together in one social post. The owner
