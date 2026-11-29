@@ -4,7 +4,7 @@
 - **Requirements:** R-06, Q-04, Q-09
 - **Decisions:** ADR 0010 (existing site-text convention)
 - **Model:** main session
-- **PR:** [Ethics references on About](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pulls?q=is%3Apr+head%3Atask%2F0010-ethics-references)
+- **PR:** [#41](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/41)
 
 ## Goal
 Visitors can read the professional references that inform Emiliano's work across software
