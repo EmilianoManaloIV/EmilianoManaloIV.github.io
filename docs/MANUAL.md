@@ -65,10 +65,15 @@ Two optional images make the site look finished when it's shared or saved. Expor
 
 | File | Size | What it does |
 |---|---|---|
-| `assets/img/share.png` | 1200 × 630 | The preview picture when your link is shared in chats and on social media |
+| `assets/img/share.png` | 1200 × 630 | The preview picture for pages outside individual R&D articles |
 | `assets/img/apple-touch-icon.png` | 180 × 180 | The icon when someone adds your site to an iPhone home screen |
 
 The site picks them up on the next build. You don't need to change any code.
+
+An individual R&D article uses its first compatible image for link previews,
+even if the article has no social label. Use a JPG or PNG up to 5 MB, at least
+1200 × 627 and at most 4096 px on either side. A wide image around 1.91:1 crops
+well. An article without a qualifying image uses a compact card.
 
 ## Update your CV
 
@@ -91,7 +96,7 @@ Your About & CV page has a **Download CV (PDF)** link to [`assets/cv/emiliano-ma
 
 The post appears on the [R&D page](https://emilianomanaloiv.github.io/rd/), newest first, and gets its own page at `/rd/<number>-<title>/`. Visitors can comment on it with a GitHub account, and their comments show under the post.
 
-The first paragraph is the summary on the R&D page and in link previews. Images and clips are copied onto the site, so visitors never load anything from GitHub.
+The first paragraph containing text becomes the summary on the R&D page and in link previews. Images and clips are copied onto the site.
 
 ### Mark a post as opinion
 
@@ -105,11 +110,18 @@ article. Instagram points readers to the R&D link in your bio and uses the artic
 JPEG (at least 320 pixels wide, up to 8 MB, and between 4:5 and 1.91:1). If the JPEG is incompatible
 or unavailable when publishing, Instagram uses the site's R&D card.
 
-LinkedIn and X each attach the first compatible JPEG or PNG from the article and keep the article link
-in the post text. LinkedIn uses photos under 10 MB and under 36,152,320 pixels with alt text up to
-300 characters. X uses photos up to 5 MB and up to 8192 pixels on either side with alt text up to
-1,000 characters. If no photo qualifies or the selected file is unavailable when publishing, that
-channel sends the text and link.
+LinkedIn publishes a clickable card with the article title, excerpt, and URL. Its optional thumbnail
+uses the first compatible JPEG or PNG under 10 MB and under 36,152,320 pixels with alt text up to 300
+characters. If that file is unavailable, the publisher sends the card without a thumbnail.
+If Buffer explicitly rejects the thumbnail before creating the post, the publisher can retry once
+without it while the article remains eligible.
+Buffer's LinkedIn thumbnail field takes an image URL. The article's alt text remains on the site.
+X attaches the first compatible JPEG or PNG up to 5 MB and up to 8192 pixels on either side with alt text
+up to 1,000 characters. An unavailable image leaves the text and link. Both channels keep the article
+link in the post text.
+
+Instagram feed announcements use the link-in-bio prompt. To link straight to an article from
+a Story, add its URL using the link sticker in the Instagram app.
 
 Announcements use the title and the article's plain text, with paragraph breaks. Each channel gets
 the full text when it fits. Longer announcements end with an ellipsis before the article link or

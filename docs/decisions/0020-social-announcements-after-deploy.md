@@ -47,3 +47,13 @@ LinkedIn and X can each attach the first compatible JPEG or PNG from the article
 separate limits and writes digest-named copies, preserving alt text. The manifest keeps optional images
 for these channels alongside the existing Instagram image. The publisher checks the live asset before
 attaching it and keeps the article link in the text. [Buffer media API](https://developers.buffer.com/guides/hosting-media.html) · [Buffer image limits](https://support.buffer.com/articles/ideal-image-sizes-and-formats-for-your-buffer-posts-JxHNGZFvf9) · [LinkedIn Images API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/images-api?view=li-lms-2026-09)
+
+## Amendment (2026-11-29, task 0013)
+
+LinkedIn uses Buffer's native link attachment with the article title, excerpt, and canonical URL.
+The existing selected photo can supply the thumbnail if it is reachable. The link attachment
+takes the LinkedIn media slot. A confirmed thumbnail-specific input rejection permits one retry
+without a thumbnail after rechecking the article's publishing eligibility. A temporary
+eligibility failure leaves the claim reusable. X uses native photo attachments and can read
+the article's preview metadata from ADR 0011. Instagram's photo or cover and bio prompt apply to its feed
+announcements. [Buffer link attachments](https://developers.buffer.com/guides/hosting-media.html) · [Buffer Instagram publishing guidance](https://support.buffer.com/articles/scheduling-instagram-posts-reels-stories-and-notifications-3XA98S9Q5p)
