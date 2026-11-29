@@ -4,7 +4,7 @@
 - **Requirements:** Q-01, Q-04
 - **Decisions:** ADR 0011 and 0020, as amended
 - **Model:** main session
-- **PR:** [R&D article link cards](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pulls?q=is%3Apr+head%3Atask%2F0013-article-link-cards)
+- **PR:** [#44](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/44)
 
 ## Goal
 LinkedIn announcements open the right article from their native card.
