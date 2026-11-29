@@ -278,6 +278,25 @@ export function localizeImages(html, images) {
     });
 }
 
+// Only localized JPG and PNG images in the author's article can supply social artwork.
+export function* articleImages(html, media) {
+  const byFile = new Map([...media.values()].map((item) => [item.file, item]));
+  for (const [, file, extension, alt] of html.matchAll(/<img src="(img-\d+\.(jpg|png))" alt="([^"]*)"/g)) {
+    const dimensions = byFile.get(file);
+    if (dimensions) yield { ...dimensions, file, extension, alt: decodeEntities(alt) };
+  }
+}
+
+export function articlePreviewImage(html, media, articleUrl) {
+  for (const { file, width, height, bytes, alt } of articleImages(html, media)) {
+    // Use a size that meets LinkedIn's sharing guidance and fits an X large-image card.
+    if (bytes <= 5_000_000 && width >= 1200 && height >= 627 && width <= 4096 && height <= 4096) {
+      return { url: articleUrl + file, width, height, alt };
+    }
+  }
+  return null;
+}
+
 // == Video clips (ADR 0007): short, silent loops in the owner's posts and projects,
 // lighter than GIFs and paused with the rest of the site's motion.
 
@@ -437,9 +456,10 @@ export const plainText = (html) =>
 
 export const readingMinutes = (html) => Math.max(1, Math.round(plainText(html).split(" ").filter(Boolean).length / 220));
 
-// The first paragraph as a one-line summary, cut at a word near 160 characters.
-export function summary(html) {
-  const first = plainText((String(html).match(/<p\b[^>]*>([\s\S]*?)<\/p>/i) || [, html])[1]);
+// The opening paragraph as a one-line summary, cut at a word near 160 characters.
+export function summary(html, { skipEmpty = false } = {}) {
+  const paragraphs = String(html).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi).map(([, text]) => plainText(text));
+  const first = (skipEmpty ? paragraphs.find(Boolean) : paragraphs.next().value) ?? plainText(html);
   if (first.length <= 160) return first;
   return `${first.slice(0, 157).replace(/\s+\S*$/, "")}…`;
 }
@@ -822,17 +842,23 @@ export function applyVcard(vcf, { links }) {
 
 // Link-preview and home-screen tags, added only for images that exist, so no page
 // points at a missing file. The share image is 1200 x 630, exported from Figma.
-export function headExtras(html, { site, shareImage = false, touchIcon = false }) {
+export function headExtras(html, { site, shareImage = false, articleImage, touchIcon = false }) {
   let out = html;
-  if (shareImage) {
+  const image = articleImage === undefined && shareImage
+    ? { url: site + "/assets/img/share.png", width: 1200, height: 630, alt: "Emiliano Panday Manalo IV: creative technologist, technical artist, and software engineer" }
+    : articleImage;
+  if (image) {
+    const url = escapeHtml(image.url);
+    const alt = escapeHtml(image.alt);
     out = out.replace(/<meta name="twitter:card" content="summary">/, () =>
       [
         '<meta name="twitter:card" content="summary_large_image">',
-        `<meta property="og:image" content="${site}/assets/img/share.png">`,
-        '<meta property="og:image:width" content="1200">',
-        '<meta property="og:image:height" content="630">',
-        '<meta property="og:image:alt" content="Emiliano Panday Manalo IV: creative technologist, technical artist, and software engineer">',
-        `<meta name="twitter:image" content="${site}/assets/img/share.png">`,
+        `<meta property="og:image" content="${url}">`,
+        `<meta property="og:image:width" content="${image.width}">`,
+        `<meta property="og:image:height" content="${image.height}">`,
+        ...(alt ? [`<meta property="og:image:alt" content="${alt}">`] : []),
+        `<meta name="twitter:image" content="${url}">`,
+        ...(articleImage && alt ? [`<meta name="twitter:image:alt" content="${alt}">`] : []),
       ].join("\n  "),
     );
   }

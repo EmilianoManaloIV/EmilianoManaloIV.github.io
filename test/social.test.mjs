@@ -24,6 +24,7 @@ const candidate = {
     "The banner's spin, as a clip instead of a GIF:",
     "Off-site video is dropped:",
   ].join("\n\n"),
+  summary: "Notes from my first week writing fragment shaders for the banner wireframes.",
   url: SITE + "/rd/14-learning-shaders-one-triangle-at-a-time/",
   updatedAt: discussion.createdAt,
   image: {
@@ -32,6 +33,7 @@ const candidate = {
   },
 };
 const cover = readFileSync(join(root, "assets", "img", "rd-social.jpg"));
+const articlePreview = readFileSync(join(import.meta.dirname, "fixtures", "article-preview.png"));
 candidate.revision = createHash("sha256").update(JSON.stringify(candidate)).update(cover).digest("hex");
 const linkedinSuffix = "\n\n" + candidate.url;
 const xSuffix = "\n" + candidate.url;
@@ -43,6 +45,16 @@ const copy = {
   instagram: articleCopy + instagramSuffix,
 };
 const ids = { linkedin: "linked-in-id", x: "x-id", instagram: "insta-id" };
+const linkedinCard = { url: candidate.url, title: candidate.title, description: candidate.summary };
+const inputFor = (channel) => ({
+  channelId: ids[channel], text: copy[channel], assets: [],
+  mode: "shareNow", schedulingType: "automatic", needsApproval: false,
+});
+const instagramInput = {
+  ...inputFor("instagram"),
+  assets: [{ image: { url: candidate.image.url, metadata: { altText: candidate.image.alt } } }],
+  metadata: { instagram: { type: "post", shouldShareToFeed: true } },
+};
 const env = {
   PAGES_DEPLOYED: "success",
   SOCIAL_PUBLISH: "true",
@@ -83,6 +95,12 @@ function attachJpeg(content, name, alt, width = 1080, height = 1080) {
   bytes.writeUInt16BE(height, 7);
   bytes.writeUInt16BE(width, 9);
   content.media[src] = bytes.toString("base64");
+  return `<p><img src="${src}" alt="${alt}"></p>`;
+}
+
+function attachArticlePreview(content, name, alt) {
+  const src = "https://github.com/user-attachments/assets/" + name + ".png";
+  content.media[src] = articlePreview.toString("base64");
   return `<p><img src="${src}" alt="${alt}"></p>`;
 }
 
@@ -153,19 +171,19 @@ function mockPublisher({
         assert.match(payload.query, /\.\.\. on PostActionSuccess \{ post \{ id \} \}/);
         const { input } = payload.variables;
         mutations.push({ input, stateAtSubmission: states.at(-1) });
-        return Response.json(submit(input.channelId));
+        return Response.json(submit(input.channelId, input));
       }
       assert.fail(`Unexpected mocked request: ${method} ${url}`);
     },
   };
 }
 
-test("only labeled owner R&D posts announce and comment photos never attach (tasks 0004, 0006, 0008)", async (t) => {
+test("only labeled owner R&D posts announce and comment photos never supply card art (tasks 0004, 0008, 0013)", async (t) => {
   const content = structuredClone(fixture);
   const post = content.discussions.find(({ number }) => number === 14);
   const comment = post.comments.nodes[0];
   comment.bodyHTML += '<p>Keep this visitor comment on the site.</p>'
-    + attachJpeg(content, "comment", "A visitor's JPEG");
+    + attachArticlePreview(content, "comment", "A visitor's PNG");
   for (const item of content.discussions.filter(({ number }) => [12, 3, 24].includes(number))) {
     item.labels ??= { nodes: [] };
     item.labels.nodes.push({ name: "share: social" });
@@ -176,23 +194,17 @@ test("only labeled owner R&D posts announce and comment photos never attach (tas
   const article = join(out, new URL(candidate.url).pathname);
   const page = readFileSync(join(article, "index.html"), "utf8");
   assert.match(page, /Keep this visitor comment on the site\./);
-  assert.match(page, /alt="A visitor&#39;s JPEG"/, "the comment JPEG is on the page but cannot be selected");
+  assert.match(page, /alt="A visitor&#39;s PNG"/, "the eligible visitor image is displayed in the comments");
+  assert.match(page, /<meta name="twitter:card" content="summary">/);
+  assert.doesNotMatch(page, /<meta (?:property="og:image|name="twitter:image)/);
   const mock = mockPublisher({ page });
   assert.equal(await publishSocial(posts, env, mock), true);
 
   // Buffer's CreatePostInput, including asset alt text and Instagram feed metadata.
-  const inputFor = (channel) => ({
-    channelId: ids[channel], text: copy[channel], assets: [],
-    mode: "shareNow", schedulingType: "automatic", needsApproval: false,
-  });
   assert.deepEqual(mock.mutations.map(({ input }) => input), [
-    inputFor("linkedin"),
+    { ...inputFor("linkedin"), metadata: { linkedin: { linkAttachment: linkedinCard } } },
     inputFor("x"),
-    {
-      ...inputFor("instagram"),
-      assets: [{ image: { url: candidate.image.url, metadata: { altText: candidate.image.alt } } }],
-      metadata: { instagram: { type: "post", shouldShareToFeed: true } },
-    },
+    instagramInput,
   ]);
   assert.equal(mock.calls.filter(({ method, url }) => method === "HEAD" && url === candidate.image.url).length, 1);
   assert.equal(mock.calls.filter(({ payload }) => payload?.query?.includes("channels(")).length, 1);
@@ -229,7 +241,13 @@ test("all three channels keep the complete opening paragraph and the paragraph b
   const fullCopy = candidate.title + "\n\n" + fullBody;
   assert.ok(fullCopy.length + 24 <= 280);
   assert.deepEqual(announcements(announcement), {
-    linkedin: { text: fullCopy + linkedinSuffix },
+    linkedin: {
+      text: fullCopy + linkedinSuffix,
+      linkAttachment: {
+        ...linkedinCard,
+        description: "The shader scales the texture coordinates before sampling the image. ".repeat(2) + "I compared the…",
+      },
+    },
     x: { text: fullCopy + xSuffix },
     instagram: { text: fullCopy + instagramSuffix, image: candidate.image },
   });
@@ -259,9 +277,39 @@ test("Instagram gets the author's first compatible JPEG and its alt text (task 0
   assert.deepEqual(readFileSync(join(out, new URL(posts[0].image.url).pathname)), image);
 });
 
-test("LinkedIn and X preview and attach their first compatible article photos alongside the article link (task 0008)", async (t) => {
+test("an unlabelled article shares its first eligible author image in Open Graph and X cards (task 0013)", (t) => {
   const content = structuredClone(fixture);
   const post = content.discussions.find(({ number }) => number === 14);
+  const alt = "Light &amp; shadow on the author&#39;s render";
+  post.labels.nodes = [];
+  post.bodyHTML += attachArticlePreview(content, "first-preview", alt);
+  post.bodyHTML += attachArticlePreview(content, "later-preview", "A later author image");
+
+  const { out, posts } = buildFixture(t, content);
+  assert.deepEqual(posts, []);
+  const article = join(out, new URL(candidate.url).pathname);
+  const page = readFileSync(join(article, "index.html"), "utf8");
+  const head = page.slice(0, page.indexOf("</head>"));
+  assert.match(page, /<img src="img-1\.png" alt="A rendered triangle"/, "the small fixture image still renders");
+  const image = page.match(/<img src="(img-\d+\.png)" alt="Light &amp; shadow on the author&#39;s render" width="1200" height="630"/);
+  assert.ok(image, "the first eligible image is localized and displayed in the article");
+  assert.deepEqual(readFileSync(join(article, image[1])), articlePreview);
+  const imageUrl = candidate.url + image[1];
+  assert.deepEqual(head.match(/<meta (?:property="og:image[^"]*"|name="twitter:(?:card|image[^"]*)") content="[^"]*">/g), [
+    '<meta name="twitter:card" content="summary_large_image">',
+    `<meta property="og:image" content="${imageUrl}">`,
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">',
+    `<meta property="og:image:alt" content="${alt}">`,
+    `<meta name="twitter:image" content="${imageUrl}">`,
+    `<meta name="twitter:image:alt" content="${alt}">`,
+  ]);
+});
+
+test("LinkedIn previews and submits a native card while X and Instagram keep photo assets (tasks 0008, 0013)", async (t) => {
+  const content = structuredClone(fixture);
+  const post = content.discussions.find(({ number }) => number === 14);
+  post.bodyHTML = '<p><img src="https://github.com/user-attachments/assets/fixture-pixel.png" alt=""></p>' + post.bodyHTML;
   const pngSource = "https://github.com/user-attachments/assets/wide.png";
   const png = Buffer.from(content.media["https://github.com/user-attachments/assets/fixture-pixel.png"], "base64");
   // Only the PNG header dimensions are read by the build.
@@ -289,28 +337,29 @@ test("LinkedIn and X preview and attach their first compatible article photos al
   const preview = mockPublisher();
   assert.equal(await publishSocial([announcement], { PAGES_DEPLOYED: "success" }, preview), true);
   assert.deepEqual(preview.calls, []);
+  const linkAttachment = { ...linkedinCard, thumbnail: { url: photos.linkedin.url } };
   assert.deepEqual(preview.reports, [
-    [announcement, "linkedin", "preview", { text: copy.linkedin, image: photos.linkedin }],
+    [announcement, "linkedin", "preview", { text: copy.linkedin, linkAttachment }],
     [announcement, "x", "preview", { text: copy.x, image: photos.x }],
     [announcement, "instagram", "preview", { text: copy.instagram, image: candidate.image }],
   ]);
 
   const page = readFileSync(join(out, new URL(announcement.url).pathname, "index.html"), "utf8");
-  const selected = { ...photos, instagram: candidate.image };
   const mock = mockPublisher({ page, headImage(url) {
     const type = url === photos.linkedin.url ? "image/png" : "image/jpeg";
     return new Response(null, { headers: { "Content-Type": type } });
   } });
   assert.equal(await publishSocial([announcement], env, mock), true);
   assert.deepEqual(mock.calls.filter(({ method }) => method === "HEAD").map(({ url }) => url),
-    Object.values(selected).map(({ url }) => url));
-  assert.deepEqual(mock.mutations.map(({ input: { channelId, text, assets } }) => ({ channelId, text, assets })),
-    Object.entries(selected).map(([channel, { url, alt }]) => ({
-      channelId: ids[channel], text: copy[channel], assets: [{ image: { url, metadata: { altText: alt } } }],
-    })));
+    [photos.linkedin.url, photos.x.url, candidate.image.url]);
+  assert.deepEqual(mock.mutations.map(({ input }) => input), [
+    { ...inputFor("linkedin"), metadata: { linkedin: { linkAttachment } } },
+    { ...inputFor("x"), assets: [{ image: { url: photos.x.url, metadata: { altText: photos.x.alt } } }] },
+    instagramInput,
+  ]);
 });
 
-test("LinkedIn and X attach photos only within their own size and dimension limits (task 0008)", () => {
+test("LinkedIn thumbnails and X photos use their own size and dimension limits (tasks 0008, 0013)", () => {
   const post = { ...discussion, path: new URL(candidate.url).pathname };
   const file = "img-1.png";
   for (const [reason, width, height, bytes, channels] of [
@@ -330,11 +379,12 @@ test("LinkedIn and X attach photos only within their own size and dimension limi
     const media = new Map([[file, { file, width, height, bytes }]]);
     const announcement = socialCandidate(post, `<img src="${file}" alt="Article photo">`, media, SITE);
     const messages = announcements(announcement);
-    for (const channel of ["linkedin", "x"]) {
-      assert.deepEqual(messages[channel].image, channels.includes(channel)
-        ? { url: candidate.url + file, alt: "Article photo" } : undefined, `${reason} (${channel})`);
-      assert.ok(messages[channel].text.endsWith(candidate.url), `${reason} (${channel} keeps the link)`);
-    }
+    assert.deepEqual(messages.linkedin.linkAttachment.thumbnail, channels.includes("linkedin")
+      ? { url: candidate.url + file } : undefined, `${reason} (LinkedIn)`);
+    assert.deepEqual(messages.x.image, channels.includes("x")
+      ? { url: candidate.url + file, alt: "Article photo" } : undefined, `${reason} (X)`);
+    assert.ok(messages.linkedin.text.endsWith(candidate.url), `${reason} (LinkedIn keeps the link)`);
+    assert.ok(messages.x.text.endsWith(candidate.url), `${reason} (X keeps the link)`);
     assert.deepEqual(messages.instagram.image, candidate.image, `${reason} (Instagram keeps its JPEG cover)`);
   }
 });
@@ -354,7 +404,7 @@ test("LinkedIn and X skip photos with alt text beyond their own limits (task 000
   assert.equal(socialCandidate(post, image(files[0], 301), media, SITE).images.linkedin, undefined);
 });
 
-test("unavailable LinkedIn and X photos leave the announcement text and article link in the payload (task 0008)", async () => {
+test("a missing LinkedIn thumbnail leaves a valid link card and X drops the wrong image type (tasks 0008, 0013)", async () => {
   const linkedin = { url: candidate.url + `social-${"a".repeat(64)}.png`, alt: "LinkedIn photo" };
   const x = { url: candidate.url + `social-${"b".repeat(64)}.jpg`, alt: "X photo" };
   const post = { ...candidate, images: { linkedin, x } };
@@ -367,14 +417,56 @@ test("unavailable LinkedIn and X photos leave the announcement text and article 
   assert.equal(await publishSocial([post], env, mock), true);
   assert.deepEqual(mock.calls.filter(({ method }) => method === "HEAD").map(({ url }) => url),
     [linkedin.url, x.url, candidate.image.url]);
-  assert.deepEqual(mock.mutations.map(({ input: { channelId, text, assets } }) => ({ channelId, text, assets })), [
-    { channelId: ids.linkedin, text: copy.linkedin, assets: [] },
-    { channelId: ids.x, text: copy.x, assets: [] },
-    {
-      channelId: ids.instagram, text: copy.instagram,
-      assets: [{ image: { url: candidate.image.url, metadata: { altText: candidate.image.alt } } }],
-    },
+  assert.deepEqual(mock.mutations.map(({ input }) => input), [
+    { ...inputFor("linkedin"), metadata: { linkedin: { linkAttachment: linkedinCard } } },
+    inputFor("x"),
+    instagramInput,
   ]);
+});
+
+test("LinkedIn retries without a thumbnail only after Buffer definitively rejects that thumbnail (task 0013)", async () => {
+  const thumbnail = { url: candidate.url + `social-${"a".repeat(64)}.png` };
+  const post = { ...candidate, images: { linkedin: thumbnail } };
+  const rejection = { __typename: "InvalidInputError", message: "Unable to fetch thumbnail" };
+  for (const uncertain of [false, true]) {
+    const mock = mockPublisher({
+      headImage: (url) => new Response(null, { headers: { "Content-Type": url === thumbnail.url ? "image/png" : "image/jpeg" } }),
+      submit(channel, input) {
+        if (!input.metadata?.linkedin?.linkAttachment.thumbnail) return accepted(channel);
+        return { data: { createPost: rejection }, ...(uncertain && { errors: [{ message: "Result uncertain" }] }) };
+      },
+    });
+    assert.equal(await publishSocial([post], env, mock), !uncertain);
+    const requests = mock.mutations.filter(({ input }) => input.channelId === ids.linkedin);
+    assert.equal(requests.length, uncertain ? 1 : 2);
+    assert.deepEqual(requests[0].input.metadata.linkedin.linkAttachment, { ...linkedinCard, thumbnail });
+    if (!uncertain) assert.deepEqual(requests[1].input.metadata.linkedin.linkAttachment, linkedinCard);
+    assert.equal(mock.states.at(-1).linkedin.status, uncertain ? "pending" : "accepted");
+  }
+});
+
+test("a LinkedIn thumbnail retry can resume after the new page becomes live (task 0013)", async () => {
+  const thumbnail = { url: candidate.url + `social-${"a".repeat(64)}.png` };
+  const post = { ...candidate, images: { linkedin: thumbnail } };
+  let ready = true;
+  let thumbnailAttempts = 0;
+  const mock = mockPublisher({
+    loadCurrent: () => ready ? discussion : { ...discussion, updatedAt: "2026-11-29T00:00:00Z" },
+    headImage: (url) => new Response(null, { headers: { "Content-Type": url === thumbnail.url ? "image/png" : "image/jpeg" } }),
+    submit(channel, input) {
+      if (!input.metadata?.linkedin?.linkAttachment.thumbnail) return accepted(channel);
+      if (++thumbnailAttempts === 1) ready = false;
+      return { data: { createPost: { __typename: "InvalidInputError", message: "Unable to fetch thumbnail" } } };
+    },
+  });
+  assert.equal(await publishSocial([post], env, mock), false);
+  assert.equal(mock.mutations.length, 1);
+  assert.equal(mock.states.at(-1).linkedin.status, "not_sent");
+  assert.equal(mock.states.at(-1).linkedin.reason, "waiting for live page");
+  ready = true;
+  assert.equal(await publishSocial([post], env, mock), true);
+  assert.equal(mock.states.at(-1).linkedin.status, "accepted");
+  assert.deepEqual(mock.mutations[2].input.metadata.linkedin.linkAttachment, linkedinCard);
 });
 
 test("a long article keeps its full title, body and media when Instagram needs the cover (task 0005)", (t) => {
@@ -448,14 +540,15 @@ for (const [scenario, authorResponse, coverAvailable] of [
   });
 }
 
-test("a legacy manifest without optional photos still previews all three announcements without requests (tasks 0004, 0008)", async () => {
+test("a legacy manifest without an excerpt or optional photos still previews a LinkedIn link card (task 0013)", async () => {
+  const { summary, ...legacy } = candidate;
   const mock = mockPublisher();
-  assert.equal(await publishSocial([candidate], { PAGES_DEPLOYED: "success" }, mock), true);
+  assert.equal(await publishSocial([legacy], { PAGES_DEPLOYED: "success" }, mock), true);
   assert.deepEqual(mock.calls, []);
   assert.deepEqual(mock.reports, [
-    [candidate, "linkedin", "preview", { text: copy.linkedin }],
-    [candidate, "x", "preview", { text: copy.x }],
-    [candidate, "instagram", "preview", { text: copy.instagram, image: candidate.image }],
+    [legacy, "linkedin", "preview", { text: copy.linkedin, linkAttachment: { url: candidate.url, title: candidate.title } }],
+    [legacy, "x", "preview", { text: copy.x }],
+    [legacy, "instagram", "preview", { text: copy.instagram, image: candidate.image }],
   ]);
 });
 
@@ -701,16 +794,14 @@ test("X counts NFC-expanded musical symbols and keeps complete notes before the 
   assert.equal(overflow, normalizedNote.repeat(63) + "…" + xSuffix, "the last visible note keeps its stem");
 });
 
-test("a summary-only manifest still previews copy on every channel (task 0006)", async () => {
-  const { text, ...metadata } = candidate;
-  const summary = text.split("\n\n")[0];
-  const legacy = { ...metadata, summary };
-  const fullCopy = legacy.title + "\n\n" + summary;
+test("a summary-only manifest still previews copy and supplies the LinkedIn card description (tasks 0006, 0013)", async () => {
+  const { text, ...legacy } = candidate;
+  const fullCopy = legacy.title + "\n\n" + legacy.summary;
   const mock = mockPublisher();
   assert.equal(await publishSocial([legacy], { PAGES_DEPLOYED: "success" }, mock), true);
   assert.deepEqual(mock.calls, []);
   assert.deepEqual(mock.reports, [
-    [legacy, "linkedin", "preview", { text: fullCopy + linkedinSuffix }],
+    [legacy, "linkedin", "preview", { text: fullCopy + linkedinSuffix, linkAttachment: linkedinCard }],
     [legacy, "x", "preview", { text: fullCopy + xSuffix }],
     [legacy, "instagram", "preview", { text: fullCopy + instagramSuffix, image: candidate.image }],
   ]);

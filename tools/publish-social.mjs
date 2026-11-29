@@ -24,6 +24,7 @@ const CREATE_POST = `mutation($input: CreatePostInput!) {
   createPost(input: $input) {
     __typename
     ... on PostActionSuccess { post { id } }
+    ... on InvalidInputError { message }
   }
 }`;
 class PublishingError extends Error {}
@@ -31,8 +32,12 @@ class PublishingError extends Error {}
 function reportLine(post, channel, status, message) {
   const heading = `Discussion #${post.number}${channel ? " · " + NAMES[channel] : ""}${": " + status}`;
   if (!message) return "- " + heading + "\n";
-  const image = message.image ? "\n\n![" + NAMES[channel] + " image](" + message.image.url + ")\n" : "";
-  return "### " + heading + "\n\n<pre>" + escapeHtml(message.text) + "</pre>" + image + "\n\n";
+  const card = message.linkAttachment;
+  const photo = card?.thumbnail ?? message.image;
+  const image = photo ? "\n\n![" + NAMES[channel] + (card ? " card thumbnail" : " image") + "](" + photo.url + ")\n" : "";
+  const link = card ? `\n\n<strong>Link card:</strong> <a href="${escapeHtml(card.url)}">${escapeHtml(card.title)}</a>`
+    + (card.description ? `<p>${escapeHtml(card.description)}</p>` : "") : "";
+  return "### " + heading + "\n\n<pre>" + escapeHtml(message.text) + "</pre>" + link + image + "\n\n";
 }
 
 function githubClient(auth, request) {
@@ -125,7 +130,7 @@ function bufferClient({ key, organization, channelIds }, request) {
       return false;
     }
   }
-  async function prepare(channel, { text, image }) {
+  async function prepare(channel, { text, image, linkAttachment }) {
     const channelId = channelIds[channel];
     const input = { channelId, text, assets: [], mode: "shareNow", schedulingType: "automatic", needsApproval: false };
     try {
@@ -134,7 +139,11 @@ function bufferClient({ key, organization, channelIds }, request) {
       if (!connection || connection.isDisconnected) {
         return reject("Check the configured Buffer channel and its connection.");
       }
-      if (channel === "instagram") {
+      if (channel === "linkedin") {
+        const { thumbnail, ...card } = linkAttachment;
+        if (thumbnail && await liveImage(thumbnail)) card.thumbnail = thumbnail;
+        input.metadata = { linkedin: { linkAttachment: card } };
+      } else if (channel === "instagram") {
         if (connection.type === "profile") return reject("Instagram automatic publishing needs a professional connection.");
         if (!(await liveImage(image))) {
           const fallback = coverImage(SITE);
@@ -157,8 +166,18 @@ function bufferClient({ key, organization, channelIds }, request) {
     }
     return { input };
   }
-  async function send(input) {
-    const response = await queryBuffer(CREATE_POST, { input });
+  async function send(input, checkEligibility) {
+    let response = await queryBuffer(CREATE_POST, { input });
+    const card = input.metadata?.linkedin?.linkAttachment;
+    const failure = response.data?.createPost;
+    // An explicit input rejection confirms there is no post to duplicate.
+    if (card?.thumbnail && !response.errors?.length && failure?.__typename === "InvalidInputError" &&
+        /thumbnail/i.test(failure.message)) {
+      const eligibility = await checkEligibility();
+      if (eligibility !== "ready") return { status: "not_sent", reason: eligibility };
+      const { thumbnail, ...linkAttachment } = card;
+      response = await queryBuffer(CREATE_POST, { input: { ...input, metadata: { linkedin: { linkAttachment } } } });
+    }
     const result = response.data?.createPost;
     if (result?.__typename === "PostActionSuccess" && result.post?.id) {
       return { status: "accepted", bufferId: result.post.id };

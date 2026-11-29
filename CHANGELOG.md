@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-29 (round 35) · Give R&D articles social link cards (task 0013, ADR 0011 and 0020)
+
+**Asked.** Use an article-specific LinkedIn card like the screenshot and check what X and Instagram can support.
+
+**Changed.** LinkedIn announcements carry a clickable card with the article title, excerpt, and eligible thumbnail. R&D articles provide their own Open Graph and X card images when a photo qualifies. X attaches eligible photos, and Instagram uses its photo or cover with the bio prompt.
+
+**Changed after the review.** Image-first articles use their first text paragraph for the excerpt. A confirmed LinkedIn thumbnail rejection allows one safe retry after rechecking eligibility. Tests cover unsupported formats and ambiguous responses.
+
+**Checked.** Fixture and mocked publishing tests checked channel payloads, unsupported or unavailable images, and preview image selection without a social label. Offline 227 tests (225 passed, one skipped, one todo), fixture 252 (251 passed, one todo), live 242 (240 passed, one skipped, one todo). JavaScript totaled 19,671 bytes gzipped, and the largest page was about 142 KB.
+
 ## 2026-11-29 (round 34) · Make R&D and shared site copy editable (task 0012, ADR 0010)
 
 **Asked.** “Integrate page into site-text.md and other text that may look to be modifiable in the future.”

@@ -1189,12 +1189,30 @@ test("the web manifest is valid and linked from every page", () => {
   for (const page of pages) assert.match(html(page), /<link rel="manifest" href="\/?site\.webmanifest">/, page);
 });
 
-test("preview and touch-icon tags appear only when their images exist", () => {
+test("R&D cards use article images while other pages use the available site artwork (ADR 0011, task 0013)", () => {
   const share = existsSync(join(repo, "assets", "img", "share.png"));
   const touch = existsSync(join(repo, "assets", "img", "apple-touch-icon.png"));
   for (const page of pages) {
     const text = html(page);
-    assert.equal(/property="og:image"/.test(text), share && /twitter:card/.test(text), `${page}: og:image`);
+    const head = text.slice(0, text.indexOf("</head>"));
+    const card = head.match(/<meta name="twitter:card" content="([^"]+)">/)?.[1];
+    const og = head.match(/<meta property="og:image" content="([^"]+)">/)?.[1];
+    const twitter = head.match(/<meta name="twitter:image" content="([^"]+)">/)?.[1];
+    const article = text.match(/<article id="post"[^>]*>[\s\S]*?<\/article>/)?.[0];
+    assert.equal(twitter, og, `${page}: Open Graph and X use the same image`);
+    if (article) {
+      assert.equal(card, og ? "summary_large_image" : "summary", `${page}: article card type`);
+      if (og) {
+        const file = new URL(og, SITE).pathname.split("/").at(-1);
+        assert.match(file, /^img-\d+\.(jpg|png)$/, `${page}: localized author image`);
+        assert.equal(og, `${SITE}/${dirname(page).split(sep).join("/")}/${file}`, `${page}: article image URL`);
+        assert.ok(attrs(article, "src").includes(file), `${page}: preview image appears in the article`);
+        assert.ok(existsSync(join(site, dirname(page), file)), `${page}: preview image is built`);
+      }
+    } else {
+      assert.equal(og, share && card ? SITE + "/assets/img/share.png" : undefined, `${page}: site-wide image`);
+      if (card) assert.equal(card, share ? "summary_large_image" : "summary", `${page}: site-wide card type`);
+    }
     assert.equal(/rel="apple-touch-icon"/.test(text), touch, `${page}: apple-touch-icon`);
   }
 });

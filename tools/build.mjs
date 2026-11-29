@@ -291,6 +291,7 @@ async function build() {
   // Template values are filled in one pass and never rescanned, so "{{" or "$&" in
   // anything a visitor wrote is inserted as plain text.
   const posts = [];
+  const articlePreviews = new Map();
   const socialPosts = [];
   for (const d of discussions.filter(r.isPost)) {
     const path = r.postPath(d);
@@ -301,7 +302,7 @@ async function build() {
     const media = await downloadMedia(body + thread, dir, fixtureMedia);
     const article = localize(body, media);
     const commentCount = r.countComments(comments);
-    const post = { ...d, path, summary: r.summary(body), minutes: r.readingMinutes(body), commentCount };
+    const post = { ...d, path, summary: r.summary(body, { skipEmpty: true }), minutes: r.readingMinutes(body), commentCount };
     let page = r.fill(template, {
       title: r.escapeHtml(d.title),
       description: r.escapeHtml(post.summary),
@@ -326,7 +327,9 @@ async function build() {
         warn("could not prepare a social announcement for R&D discussion #" + post.number);
       }
     }
-    write(join(dir, "index.html"), page);
+    const articleFile = join(dir, "index.html");
+    articlePreviews.set(articleFile, r.articlePreviewImage(article, media, SITE + path));
+    write(articleFile, page);
     // /rd/<number>/ always reaches the current address, so renamed posts keep old links working.
     write(join(out, "rd", String(d.number), "index.html"), r.redirectPage(path, SITE));
     posts.push(post);
@@ -430,7 +433,7 @@ async function build() {
   };
   for (const file of readdirSync(out, { recursive: true }).filter((f) => String(f).endsWith(".html"))) {
     const path = join(out, String(file));
-    writeFileSync(path, r.headExtras(readFileSync(path, "utf8"), extras));
+    writeFileSync(path, r.headExtras(readFileSync(path, "utf8"), { ...extras, articleImage: articlePreviews.get(path) }));
   }
   const vcard = join(out, "emiliano-manalo.vcf");
   writeFileSync(vcard, r.applyVcard(readFileSync(vcard, "utf8"), siteText));

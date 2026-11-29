@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { domainToASCII } from "node:url";
-import { decodeEntities, isPost, plainText } from "./render.mjs";
+import { articleImages, isPost, plainText } from "./render.mjs";
 
 export const SOCIAL_LABEL = "share: social";
 export const CHANNELS = ["linkedin", "x", "instagram"];
@@ -12,13 +12,11 @@ export const wantsSocial = (discussion) =>
 export function socialCandidate(post, article, media, site) {
   if (!wantsSocial(post)) return null;
   // The localized article body contains only the author's images and their original alt text.
-  const byFile = new Map([...media.values()].map((item) => [item.file, item]));
   const selected = {};
-  for (const [, file, extension, alt] of article.matchAll(/<img src="(img-\d+\.(jpg|png))" alt="([^"]*)"/g)) {
-    const { width, height, bytes } = byFile.get(file);
+  for (const { file, extension, alt, width, height, bytes } of articleImages(article, media)) {
     if (width < 2 || height < 2) continue;
     const ratio = width / height;
-    const photo = { url: site + post.path + file, alt: decodeEntities(alt) };
+    const photo = { url: site + post.path + file, alt };
     if (photo.alt.length <= 300 && bytes < 10_000_000 && width * height < 36_152_320) selected.linkedin ??= photo;
     if (photo.alt.length <= 1000 && bytes <= 5_000_000 && width <= 8192 && height <= 8192) selected.x ??= photo;
     if (extension === "jpg" && width >= 320 && bytes <= 8_000_000 && ratio >= 0.8 && ratio <= 1.91) {
@@ -34,7 +32,7 @@ export function socialCandidate(post, article, media, site) {
   const updatedAt = post.updatedAt ?? post.createdAt;
   const { instagram: image = coverImage(site), ...images } = selected;
   return {
-    number: post.number, title: post.title, text, url: site + post.path, updatedAt, image,
+    number: post.number, title: post.title, text, summary: post.summary, url: site + post.path, updatedAt, image,
     ...(Object.keys(images).length && { images }),
   };
 }
@@ -105,7 +103,15 @@ export function announcements(post) {
   const bio = "\n\nRead it via the R&D link in my bio.";
   return {
     // Buffer counts the LinkedIn link as 24 characters and the two newlines as two.
-    linkedin: { text: shorten(article, 3000 - 26, units, 24) + link, ...(post.images?.linkedin && { image: post.images.linkedin }) },
+    linkedin: {
+      text: shorten(article, 3000 - 26, units, 24) + link,
+      linkAttachment: {
+        url: post.url,
+        title,
+        ...(post.summary && { description: post.summary }),
+        ...(post.images?.linkedin && { thumbnail: { url: post.images.linkedin.url } }),
+      },
+    },
     // X counts the article link as 23 characters and the newline as one.
     x: { text: shorten(article, 280 - 24, xWeight, 23) + "\n" + post.url, ...(post.images?.x && { image: post.images.x }) },
     instagram: { text: shorten(article, 2196 - instagramWeight(bio), instagramWeight) + bio, image: post.image },
@@ -154,23 +160,25 @@ export async function runSocial({ posts, enabled, eligible, loadState, prepare, 
       }
       // Persist the claim before Buffer can accept anything. A crash or timeout leaves it for review.
       await state.save(channel, { ...attempt, status: "pending" });
-      const eligibility = await eligible(post).catch(() => "eligibility check failed");
-      if (eligibility !== "ready") {
-        // This claim is safe to reuse if a later deployment is eligible.
-        await state.save(channel, { ...attempt, status: "not_sent", reason: eligibility });
-        report(post, channel, eligibility);
-        if (["waiting for live page", "eligibility check failed"].includes(eligibility)) complete = false;
-        break;
-      }
-      let result;
-      try {
-        result = await send(preparation.input);
-      } catch {
-        report(post, channel, "outcome unknown (pending)");
-        complete = false;
-        continue;
+      const recheck = () => eligible(post).catch(() => "eligibility check failed");
+      const eligibility = await recheck();
+      let result = { status: "not_sent", reason: eligibility };
+      if (eligibility === "ready") {
+        try {
+          result = await send(preparation.input, recheck);
+        } catch {
+          report(post, channel, "outcome unknown (pending)");
+          complete = false;
+          continue;
+        }
       }
       await state.save(channel, { ...attempt, ...result });
+      if (result.status === "not_sent") {
+        // This claim is safe to reuse if a later deployment is eligible.
+        report(post, channel, result.reason);
+        if (["waiting for live page", "eligibility check failed"].includes(result.reason)) complete = false;
+        break;
+      }
       report(post, channel, result.status);
       if (result.status !== "accepted") complete = false;
     }

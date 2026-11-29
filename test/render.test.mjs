@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  escapeHtml, slugify, postPath, isPost, findGuestbook, sanitize, insertAt, isAllowedMediaUrl, imageSources, imageSize, localizeImages,
+  escapeHtml, slugify, postPath, isPost, findGuestbook, sanitize, insertAt, isAllowedMediaUrl, imageSources, imageSize, localizeImages, articlePreviewImage,
   videoSources, clipInfo, isPlayableClip, clipLabel, localizeVideos,
   versionUrls, versionImports, importsOf, isProject, projectPath, skillsOf, extractLink, projectCard, skillsList,
   readingMinutes, summary, formatDate, renderComments, countComments, fill, postCard, guestbookEntries, redirectPage,
@@ -363,6 +363,7 @@ test("reading time, summary, and dates", () => {
   assert.equal(readingMinutes("<p>short</p>"), 1);
   assert.equal(readingMinutes(`<p>${"word ".repeat(660)}</p>`), 3);
   assert.equal(summary("<p>First &amp; best.</p><p>Second.</p>"), "First & best.");
+  assert.equal(summary('<p><img src="img-1.jpg" alt="Cover"></p><p>Article prose.</p>', { skipEmpty: true }), "Article prose.");
   assert.ok(summary(`<p>${"word ".repeat(80)}</p>`).endsWith("…"));
   assert.ok(summary(`<p>${"word ".repeat(80)}</p>`).length <= 160);
   assert.equal(formatDate("2026-10-18T23:30:00Z"), "Oct 18, 2026");
@@ -612,6 +613,26 @@ test("preview and touch-icon tags appear only for images that exist", () => {
   assert.match(both, /<meta property="og:image" content="https:\/\/s\.example\/assets\/img\/share\.png">/);
   assert.match(both, /<meta property="og:image:alt" content="[^"]+">/);
   assert.match(both, /<link rel="icon"[^>]*>\n  <link rel="apple-touch-icon" href="\/assets\/img\/apple-touch-icon\.png">/);
+});
+
+test("link preview artwork skips unsupported image formats even when their dimensions qualify (task 0013)", () => {
+  const dimensions = { width: 1200, height: 630, bytes: 5000 };
+  const media = new Map(["img-1.gif", "img-2.webp", "img-3.png"].map((file) => [file, { file, ...dimensions }]));
+  const article = '<img src="img-1.gif" alt=""><img src="img-2.webp" alt=""><img src="img-3.png" alt="Author art">';
+  assert.deepEqual(articlePreviewImage(article, media, "https://s.example/rd/7-article/"), {
+    url: "https://s.example/rd/7-article/img-3.png", width: 1200, height: 630, alt: "Author art",
+  });
+});
+
+test("an article image takes precedence over the site image and a photo-free article keeps its summary card (task 0013)", () => {
+  const head = '<meta name="twitter:card" content="summary">';
+  const options = { site: "https://s.example", shareImage: true };
+  const url = `${options.site}/rd/14-shaders/img-1.png`;
+  const article = headExtras(head, { ...options, articleImage: { url, width: 1200, height: 630, alt: "A triangle" } });
+  assert.ok(article.includes(`<meta property="og:image" content="${url}">`));
+  assert.ok(article.includes(`<meta name="twitter:image" content="${url}">`));
+  assert.doesNotMatch(article, /share\.png/);
+  assert.equal(headExtras(head, { ...options, articleImage: null }), head);
 });
 
 test("the sitemap is sorted, escaped, and dated where known; robots points at it", () => {

@@ -48,3 +48,10 @@ The site is meant for a conference, where visitors arrive by scanning a QR code,
 - **Address changes:** if the site's address ever changes, the QR code changes with it on the next build, but printed cards don't.
 - **Optional images:** the preview image and iOS icon are optional files in `assets/img/`, which holds a short README so the folder exists for uploads on GitHub. Adding them needs no code change.
 - **The manifest is minimal:** it has an SVG icon and `display: browser`, so phones can bookmark the site with its name and colours. It isn't meant to make the site installable as an app.
+
+## Amendment (2026-11-29, task 0013)
+
+R&D article pages describe their own first qualifying local JPG or PNG in Open Graph and X Card
+metadata. The shared envelope is 1200 × 627 px minimum, 4096 px per side maximum, and 5 MB.
+An article without an eligible image uses a compact card. Other pages can still use the optional
+site-wide image. [LinkedIn sharing requirements](https://www.linkedin.com/help/linkedin/answer/a521928) · [Buffer’s X preview guidance](https://support.buffer.com/articles/attaching-images-videos-and-other-media-to-your-posts-eudySt0TnS)
