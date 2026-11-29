@@ -4,7 +4,7 @@
 - **Requirements:** Q-04, Q-05, Q-09
 - **Decisions:** ADR 0016 and 0017, as amended
 - **Model:** main session
-- **PR:** [Simplify the ERC strip](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pulls?q=is%3Apr+head%3Atask%2F0011-responsive-erc-strip)
+- **PR:** [#42](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/42)
 
 ## Goal
 Make the Values section easy to scan on small screens while retaining the
