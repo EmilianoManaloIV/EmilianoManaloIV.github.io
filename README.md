@@ -55,6 +55,7 @@ The owner workflow is in the [manual](docs/MANUAL.md#announce-an-rd-post-on-soci
   - **A geodesic sphere** that drifts in the margins of big screens.
   - **Hands-on models:** the teapot, the headset and the tesseract can be dragged or turned with the arrow keys, and each has a Reset button.
 - **A live console** in the banner that types real telemetry from the shapes on screen, a headline that decodes from glyphs, and a device readout of the visitor's own browser.
+- **A Values section** with a static Figma-style ERC and barcode strip on desktop. On smaller screens, the section begins with the values themselves.
 - **A content pipeline from Discussions:**
   - **Pages:** discussions become pages, with comments.
   - **Sanitizer:** a hardened HTML allowlist sanitizer handles anything a visitor writes.

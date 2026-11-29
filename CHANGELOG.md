@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-29 (round 33) · Simplify the desktop ERC strip (task 0011, ADR 0016 and 0017)
+
+**Asked.** “Seems to get squished. Would this graphic be necessary or should be removed based on HCI website research?”
+
+**Changed.** The Values section begins with the values below 1280 px. On desktop, the four-cell ERC strip remains as static Figma artwork.
+
+**Changed after the review.** The test catches scoped CSS overrides and checks the Values sibling order. Removed a stale comment about the strip's decode.
+
+**Checked.** The site test covers static markup, desktop visibility, print and the three Values entries. Offline 219 tests (217 passed, one skipped, one todo), fixture 244 (243 passed, one todo), live 234 (232 passed, one skipped, one todo). Chrome checked 320, 375, 800, 1279, 1280, and 1600 px in both themes, with motion enabled, reduced motion, and JavaScript disabled. JavaScript totaled 19,671 bytes gzipped, and the largest page was about 142 KB.
+
 ## 2026-11-28 (round 32) · Add ethics references to About (task 0010, ADR 0010)
 
 **Asked.** Add the IEEE Computer Society, ACM, CAA, and AAAI ethics and professional practice references to the website.

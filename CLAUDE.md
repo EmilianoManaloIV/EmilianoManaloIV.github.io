@@ -113,8 +113,8 @@ How the pieces fit:
   margin labels (ADR 0014, 0017).
 - Hands-on canvases are `tabindex="0" role="img" aria-roledescription="3D model"` with a visible hint and a
   `data-reset` button; decorative ones stay `aria-hidden` (ADR 0009).
-- Text marked `data-decode` (the values band's ID strip) decodes on arrival with the headline's
-  `decodeStep()` (ADR 0016). The social icons are inline outline SVG (Tabler-style, MIT); SVG is allowed
+- The Values band's ID strip is decorative, static and visible at 1280 px and up (task 0011,
+  ADR 0016 and 0017). The social icons are inline outline SVG (Tabler-style, MIT); SVG is allowed
   only inside `ul.socials`, and a test enforces it (ADR 0017).
 
 Design:

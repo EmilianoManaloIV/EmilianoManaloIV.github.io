@@ -42,6 +42,9 @@ The owner wanted the background console text gone and more of the Figma design (
 - **Batch value:** corrected to Figma's `X5/22`, from `XS/22`.
 - **Decode:** the row still decodes on arrival (0016).
 
+**Amendment (2026-11-29, task 0011):** the four-cell strip is static and visible
+at 1280 px and up. See ADR 0016 for the rationale.
+
 **Banner labels:**
 - **Layout:** the System Core, Batch, and Serial labels become Figma's "Technicals labels": one bordered grid in mint, with shared borders.
   - **Desktop (1280 px and up):** the globe cell, then the three system lines, then Batch over Serial.

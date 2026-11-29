@@ -766,11 +766,42 @@ test("the home page's sections drop their visible numbered headings but keep one
   assert.match(home, /<div class="footer-contact" id="contact">\s*<h2 class="visually-hidden">Contact<\/h2>\s*<hr class="section-rule" aria-hidden="true">/, "contact rule");
 });
 
-test("the barcode row keeps its real text in the markup and decodes only inside the hidden row (ADR 0016, 0017)", () => {
-  const row = html("index.html").match(/<div class="barcode-strip" aria-hidden="true">[\s\S]*?<\/div>/)?.[0] ?? "";
-  const texts = [...row.matchAll(/<(span|strong) data-decode>([^<]+)<\/\1>/g)].map((m) => m[2]);
+test("the decorative ERC strip keeps its static text and appears only at desktop widths, alongside Values (task 0011)", () => {
+  const values = html("index.html").match(/<section\b[^>]*aria-label="Values"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? "";
+  const row = values.match(/(<div class="barcode-strip"[^>]*>)([\s\S]*?)<\/div>/);
+  assert.ok(row, "the ERC strip is in the Values section");
+  assert.deepEqual(attrs(row[1], "aria-hidden"), ["true"], "the strip is decorative");
+  assert.doesNotMatch(row[0], /\sdata-decode\b/, "the strip text stays static");
+  const cells = [...row[2].matchAll(/<span class="strip-cell\b[^"]*">/g)];
+  assert.equal(cells.length, 4, "the strip keeps its four cells");
+  assert.match(cells[3][0], /\bbarcode\b/, "the last cell holds the barcode");
+  const texts = [...row[2].matchAll(/<(span|strong)\b[^>]*>([^<]+)<\/\1>/g)].map((m) => m[2]);
   assert.deepEqual(texts, ["ERC", "ID", "092829123", "Batch", "X5/22"]);
-  assert.equal((html("index.html").match(/data-decode/g) ?? []).length, texts.length, "nothing outside the row decodes");
+
+  const { fields } = readSiteText(source("site-text.md"));
+  let remaining = values.slice(row.index + row[0].length);
+  for (const n of [1, 2, 3]) {
+    const value = /^\s*<div class="value">([\s\S]*?)<\/div>/.exec(remaining);
+    assert.ok(value, `Value ${n} should directly follow the strip or previous value`);
+    assert.ok(value[1].includes(`<h3>${fields[`value-${n}-heading`]}</h3>`), `Value ${n} keeps its heading`);
+    assert.ok(value[1].includes(`<p>${fields[`value-${n}-text`]}</p>`), `Value ${n} keeps its text`);
+    remaining = remaining.slice(value[0].length);
+  }
+
+  const css = withoutComments(read("styles.css"));
+  const media = blocksAt(css, "@media");
+  const desktop = blocksAt(css, "@media (min-width: 1280px)");
+  const print = blocksAt(css, "@media print");
+  const displayRules = [];
+  for (const { 1: selector, 2: body, index } of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!selectorList(selector).some((part) => /\.barcode-strip(?![\w-])/.test(part))) continue;
+    const display = body.match(/\bdisplay\s*:\s*([^;]+)/)?.[1].trim();
+    if (!display) continue;
+    const at = index + selector.length;
+    const scope = (blocks) => blocks.some(([from, to]) => at > from && at < to);
+    displayRules.push([scope(desktop) ? "desktop" : scope(print) ? "print" : scope(media) ? "other media" : "default", display]);
+  }
+  assert.deepEqual(displayRules.sort(), [["default", "none"], ["desktop", "flex"], ["print", "none !important"]]);
 });
 
 test("hands-on models are focusable, labelled, and resettable (ADR 0009)", () => {

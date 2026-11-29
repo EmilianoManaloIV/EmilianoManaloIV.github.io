@@ -914,12 +914,11 @@ html:not(.js) .model {
   padding-block: var(--space-12) var(--space-6);
 }
 
-/* Figma's ID strip (ADR 0017): one bordered row of cells, each with a small label
-   above its value and a crossed-box marker in its corner, ending in the barcode. */
+/* The Values content leads until the decorative strip has room (task 0011, ADR 0017). */
 .barcode-strip {
   grid-column: 1 / -1;
   justify-self: start;
-  display: flex;
+  display: none;
   max-width: 100%;
   border: 1px solid var(--color-panel-rule);
   font-size: 0.75rem;
@@ -1830,6 +1829,10 @@ html:not(.js) .model {
   }
 
   /* The ID strip's cells keep Figma's widths once there is room. */
+  .barcode-strip {
+    display: flex;
+  }
+
   .strip-cell {
     flex: none;
     min-width: 6.5rem;
