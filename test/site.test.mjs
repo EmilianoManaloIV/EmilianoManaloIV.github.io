@@ -1249,6 +1249,24 @@ test("every page discloses AI assistance and links to how the site was made", ()
   assert.match(fields["about-made"], /AI|Claude/, "the note names the AI assistance");
 });
 
+test("the About page shows four ethics references after the AI disclosure (task 0010)", () => {
+  const about = html("about/index.html");
+  const made = /<section\b[^>]*\sid="made"[^>]*>[\s\S]*?<\/section>/.exec(about);
+  const ethics = /<section\b[^>]*\sid="ethics"[^>]*>[\s\S]*?<\/section>/.exec(about);
+  assert.ok(made, "the #made section is missing");
+  assert.ok(ethics, "the #ethics section is missing");
+  assert.ok(ethics.index >= made.index + made[0].length, "#ethics should follow #made");
+
+  const links = [...ethics[0].matchAll(/<a\b[^>]*>/g)].flatMap(([tag]) => attrs(tag, "href"));
+  assert.equal(new Set(links).size, 4, "the block should link to four distinct sources");
+  assert.equal(links.length, 4, "each reference should have one link");
+  assert.ok(links.every((href) => href.startsWith("https://")), "reference links should use HTTPS");
+
+  const { fields } = readSiteText(source("site-text.md"));
+  const copy = fields["about-ethics"]?.trim();
+  assert.ok(copy && ethics[0].includes(copy), "#ethics should contain the rendered about-ethics block from site-text.md");
+});
+
 test("R&D posts labelled opinion show the Opinion tag, on the post and in the list", () => {
   const posts = pages.filter((p) => /^rd[\/]\d+-/.test(p));
   if (!posts.length) return; // the offline build has no posts

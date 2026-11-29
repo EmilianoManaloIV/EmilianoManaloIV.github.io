@@ -7,8 +7,9 @@
   Rules:
   - Keep every "## Heading" line exactly as it is (one of each). The text under
     it is yours.
-  - Most sections are one paragraph. "About story" can have several: leave a
-    blank line between them.
+  - Most sections are one paragraph. "About story", "How this site was made",
+    and "Ethics and professional practice" can have several. Leave a blank
+    line between paragraphs.
   - Formatting: *italic*, **bold**, and [link text](https://example.com).
     Bullet lists aren't supported; write sentences instead.
   - Education and Experience: one "### When | Title" line per entry, then a
@@ -65,11 +66,22 @@ My journey started with my intrinsic love for human psychology, philosophy, and 
 I'm always researching and developing! Feel free to reach out to me if you want to discuss anything related to ethical AI, computer graphics, or human-computer interactions! 
 
 ## How this site was made
-<!-- Your AI-use note, shown at the bottom of the About page. Keep it true: if you
+<!-- Your AI-use note, shown on the About page. Keep it true: if you
      write more of the code, or use AI for any of your writing, change it here. -->
 I designed this website in Figma using my own design inspirations and ideas from various album covers and early 80s and late 90s graphics. I chose both the color palette and the font family to establish my own branding. I then used Claude Code by Anthropic to integrate my work into a working and functional website. I then reviewed the changes and implemented my own changes as needed to remain in accordance with my design. If you are interested in my original mockup design, here is the Figma preview of the [website](https://www.figma.com/site/uuMSVAiWUYtckwg7fJRxfF/Personal-Website?node-id=0-1&p=f&t=cy0dQUwkqcxKQksT-0).
 
 My bio, my projects, and my R&D posts are my own words. The site has no trackers, loads no external scripts, and its entire source code is [public on GitHub](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io).
+
+## Ethics and professional practice
+These are professional references I draw on when working across software engineering, computing, art, and AI.
+
+**Software engineering.** The joint IEEE Computer Society and ACM code covers public welfare, software quality, and professional judgment. [Software Engineering Code of Ethics and Professional Practice](https://www.computer.org/education/code-of-ethics)
+
+**Computing.** ACM’s broader code covers avoiding harm, respecting privacy, and crediting creative and technical work. [ACM Code of Ethics and Professional Conduct](https://www.acm.org/code-of-ethics)
+
+**Art.** CAA’s guidelines cover professional responsibilities such as copyright, studio safety, and agreements with collaborators. [CAA Professional Practices for Artists](https://www.collegeart.org/standards-and-guidelines/guidelines/practices)
+
+**AI.** AAAI adapts ACM’s code for AI practice, with explicit attention to evaluating and mitigating machine-learning risks. [AAAI Ethics and Plurality](https://aaai.org/about-aaai/ethics-and-plurality/)
 
 ## Education
 ### 2025-2027 | B.S. Computer Science, California State University Fullerton
