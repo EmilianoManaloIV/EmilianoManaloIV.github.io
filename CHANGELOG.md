@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-28 (round 32) · Add ethics references to About (task 0010, ADR 0010)
+
+**Asked.** Add the IEEE Computer Society, ACM, CAA, and AAAI ethics and professional practice references to the website.
+
+**Added.** About has an Ethics and professional practice section after the AI-use disclosure. The owner can edit its introduction, annotations, and source links in `site-text.md`.
+
+**Changed after the review.** CI now checks the rendered links against the editable content. A unit test covers updating a URL. The unbuilt fallback and editing notes were also corrected.
+
+**Checked.** Offline 219 tests (217 passed, one skipped, one todo), fixture 244 (243 passed, one todo), live 234 (232 passed, one skipped, one todo). Chrome checked the four links by keyboard at 320, 375, 800, 1280, and 1600 px in both themes with motion on and off. JavaScript totaled 19,968 bytes gzipped, and the largest page was about 142 KB.
+
 ## 2026-11-28 (round 31) · Add ORCID to About & CV (task 0009, ADR 0010)
 
 **Asked.** Link the owner's ORCID record from the website's CV section.

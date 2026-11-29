@@ -480,6 +480,16 @@ test("site text: pages get the text, links, and email, and lose the markers", ()
   assert.throws(() => applySiteText('<p data-text="nope">x</p>', site), /unknown data-text="nope"/);
 });
 
+test("an edit to an ethics reference URL updates the link on About (task 0010)", () => {
+  const page = '<div class="prose" data-text="about-ethics"><a href="https://example.com/old">Old reference</a></div>';
+  const configured = readSiteText(siteFile({
+    "Ethics and professional practice": "Professional references.\n\n**Computing.** [Updated code](https://example.com/new)",
+  }));
+  const html = applySiteText(page, configured);
+  assert.ok(html.includes('<p><strong>Computing.</strong> <a href="https://example.com/new">Updated code</a></p>'));
+  assert.ok(!html.includes("https://example.com/old"));
+});
+
 test("an optional ORCID entry fills the record link and hides its list item when blank or missing (task 0009)", () => {
   const id = "0000-0002-1825-0097";
   const record = "https://orcid.org/" + id;

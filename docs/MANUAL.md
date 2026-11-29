@@ -43,6 +43,7 @@ checks the file before deploying.
 - **Projects intro:** the sentence under the heading of your Projects page (`/projects/`).
 - **Links:** leave a social link empty, with nothing after the colon, to hide it everywhere. Email is required. If you change your email, [upload a CV](#update-your-cv) with the new address at the same time, or the update stops until you do.
 - **ORCID:** edit the `ORCID:` line under `## Links`. It appears below **Download CV (PDF)** on About & CV. Leave the line blank to hide it.
+- **Ethics references** live under `## Ethics and professional practice`. Leave a blank line between paragraphs and use `[title](https://example.com)` for each source link.
 - **If a change doesn't appear:** a mistake stops the update and your site stays as it was. Open the [Actions tab](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/actions), and the failed run says what to fix: a missing, duplicated, or misspelled heading, a bad link, or an extra paragraph. Fix it soon, because new posts, comments, and signatures also wait until the file is valid.
 
 ## At the conference: your QR card
@@ -192,7 +193,7 @@ Other skill groups on the About page, such as tools or languages, are still writ
 
 ## The AI-use note
 
-Every page's footer says "Built with AI assistance" and links to **How this site was made** at the bottom of your About page. Its text is the `## How this site was made` section of [`site-text.md`](../site-text.md). Keep it true: if what you or the AI wrote changes, update it there.
+Every page's footer says "Built with AI assistance" and links to **How this site was made** on your About page. Its text is the `## How this site was made` section of [`site-text.md`](../site-text.md). Keep it true: if what you or the AI wrote changes, update it there.
 
 ## The guestbook
 

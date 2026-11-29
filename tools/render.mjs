@@ -632,6 +632,7 @@ export const SITE_TEXT = [
   ["About one-liner", "about-one-liner", "inline"],
   ["About story", "about-story", "block"],
   ["How this site was made", "about-made", "block"],
+  ["Ethics and professional practice", "about-ethics", "block"],
   ["Education", "education", "entries"],
   ["Experience", "experience", "entries"],
   ["Projects intro", "projects-intro", "inline"],
