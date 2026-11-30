@@ -47,3 +47,10 @@ interactive commands. [Discord server setup](https://support.discord.com/hc/en-u
 - The link can be rotated through site-text.md. An absent link hides the icon.
 - The workflow needs a secret for the one Discord channel and defaults to
   preview. The website runs without Discord scripts or a bot token.
+
+## Amendment (2026-11-29, task 0018)
+
+Use `share: social` as the shared opt-in for all enabled destinations. Keep
+`share: discord` available as a Discord-only opt-in. Retain the independently
+controlled publish switches, and keep delivery state keyed by Discussion number
+and channel so a label change cannot repeat a confirmed announcement.

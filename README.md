@@ -39,12 +39,13 @@ HTML · CSS · JS ────┘
 
 Before anything is built from Discussions, CI runs the tests on an offline build and a sample build. Pull requests stop there; only `main` deploys.
 
-After deployment, the owner can opt an R&D article or project into Instagram, LinkedIn and X announcements with
-a Discussion label. A CI job previews them by default and sends them through Buffer when enabled.
+After deployment, the owner can opt an R&D article or project into Instagram, LinkedIn, X, and Studio Discord
+with the `share: social` Discussion label. A CI job previews the announcements by default and sends them
+through Buffer and the Studio webhook according to their own publishing switches.
 LinkedIn announcements include a clickable article card. Shared R&D URLs can show their own
 preview image. X and Instagram support photo galleries, and a second label selects a gallery
 instead of the LinkedIn card.
-Studio Discord has an optional join icon and its own opt-in for post-deploy announcements. The owner workflow is in the [manual](docs/MANUAL.md#announce-an-rd-post-on-social-media) and the [Discord setup guide](docs/MANUAL.md#connect-the-studio-discord-server).
+Studio Discord has an optional join icon and a Discord-only `share: discord` label. The owner workflow is in the [manual](docs/MANUAL.md#announce-an-rd-post-on-social-media) and the [Discord setup guide](docs/MANUAL.md#connect-the-studio-discord-server).
 
 ## What I built
 
@@ -111,7 +112,7 @@ You need Node (24, as CI uses). Python is used only to serve the preview.
 ```bash
 node tools/build.mjs --offline                                # build _site/ without posts
 node tools/build.mjs --fixture test/fixtures/discussions.json # build with sample posts and comments
-node --test                                                   # 316 tests on the sample build, including one todo
+node --test                                                   # 321 tests on the sample build, including one todo
 py -m http.server 8000 --directory _site                      # preview at http://localhost:8000
 ```
 

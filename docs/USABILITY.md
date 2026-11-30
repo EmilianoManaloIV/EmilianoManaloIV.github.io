@@ -39,6 +39,7 @@ task 0001 were back-filled from the pull requests that fixed them (ADR 0018) and
 | Project write-ups had to be shared manually on each platform. | The same `share: social` label opts in a project. Instagram can wait for a compatible project image while LinkedIn and X publish (task 0016, ADR 0020). |
 
 | Readers have no direct route from the site to Studio discussions. | The optional Discord icon links to the public join flow. A tagged article can appear as a short, linked announcement in Studio (task 0017, ADR 0021). |
+| Sharing the same write-up with Studio and social networks required two labels. | The shared `share: social` label opts into all enabled destinations, with delivery tracked per channel (task 0018, ADR 0021). |
 
 ## Known
 
