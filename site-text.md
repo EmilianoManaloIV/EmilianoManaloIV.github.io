@@ -29,7 +29,7 @@ Instagram: https://www.instagram.com/epmanaloiv/
 X: https://x.com/EPolyGen
 GitHub: https://github.com/EmilianoManaloIV
 ORCID: https://orcid.org/0009-0001-7295-2911
-Discord:
+Discord: https://discord.gg/q9vxekQPJg
 
 ## Home subtitle
 Aspiring Creative Technologist, Technical Artist, And Software Engineer

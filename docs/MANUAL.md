@@ -195,9 +195,9 @@ link for Studio. The webhook URL belongs in Actions secrets.
    should see the public channels and be unable to see the file channel.
    Check every role members may receive. Discord administrators can bypass
    channel restrictions.
-3. Keep `#website-updates` readable by members. Turn off member posting
-   there if it serves as an announcement feed. Set up an incoming webhook
-   for that channel specifically. Name it **Studio Updates**.
+3. Keep `#website-updates` readable by members and deny posting, thread creation,
+   and posting in threads for `@everyone`. Studio uses an incoming webhook named
+   **Amodeus** with a mint tesseract avatar. Keep it assigned to `#website-updates`.
 4. Create your public join link after the permissions check, copy it into
    `site-text.md`, and deploy. If the invite is revoked, replace the link
    or clear the entry.
@@ -217,13 +217,14 @@ protection enabled. Set up suspected spam blocking with alerts delivered
 to the private `#moderator-only` channel. Keep moderation access limited
 to the people who actually moderate.
 
-Suggested text for `#rules`:
+Studio's rules are based on the site's [ethics and professional practice references](https://emilianomanaloiv.github.io/about/#ethics).
 
-1. Discuss ideas respectfully. Harassment, threats, hate, and personal attacks are out of bounds.
-2. Share work you have permission to post and credit its creators.
-3. Keep spam, unsolicited promotion, suspicious links, and mass mentions out of the server.
-4. Keep personal information, credentials, and private files out of public channels.
-5. Report problems to the server owner or a moderator. Include a message link when you can.
+1. **Put people and public welfare first.** Critique ideas and work with care. Harassment, threats, hate, and personal attacks are out of bounds.
+2. **Be honest about technical work.** Distinguish a demo from a verified result. Describe known limits, safety risks, and mistakes that affect someone using or learning from your work.
+3. **Respect privacy and consent.** Keep credentials, private files, and other people's personal information out of public channels. Ask before recording or reposting someone's contributions.
+4. **Credit creators and honor agreements.** Share work you have permission to share. Credit collaborators and sources, follow licenses, and respect the terms you agreed to.
+5. **Use AI responsibly.** Disclose meaningful AI assistance when sharing technical or creative work. Check its claims and outputs, and address risks such as bias, privacy problems, or unsafe results.
+6. **Keep the space usable.** Skip spam, unsolicited promotion, and mass mentions. If something goes wrong, contact the owner or a moderator with a message link so it can be reviewed privately.
 
 [Rules Screening](https://support.discord.com/hc/en-us/articles/1500000466882-Rules-Screening-FAQ)
 [Discord AutoMod](https://support.discord.com/hc/en-us/articles/4421269296535-AutoMod-FAQ)

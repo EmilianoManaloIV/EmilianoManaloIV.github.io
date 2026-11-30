@@ -87,5 +87,6 @@ selected manifest entries before validation, and rejected malformed message
 IDs. Regression tests cover each finding.
 
 The no-role Onboarding preview showed public channels and the voice lounge
-and hid both #file-storage and #moderator-only. A public join URL and webhook
-configuration remain owner-controlled launch steps.
+and hid both #file-storage and #moderator-only. The owner supplied a verified public invite and saved the webhook secret.
+The member preview confirms the announcement channel is readable and disallows
+posting. The live enablement switch remains off.

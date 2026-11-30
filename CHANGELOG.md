@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-29 (round 40) · Open and brand the Studio community (task 0017, ADR 0021)
+
+**Asked.** "For the rules, use the ethics as defined in my website as a base. Website updates should be announcement only."
+
+**Changed.** The verified Studio invite opens the rules channel from the site's Discord icon. The posted rules apply the website's professional ethics references. Studio has a mint wireframe server icon, and Amodeus uses a matching tesseract avatar. Members can read website updates while posting and threads are restricted.
+
+**Changed after the review.** No further changes were needed.
+
+**Checked.** The Discord newcomer preview could read website updates without a composer and hid file storage and the moderator channel. The public invite resolved to Studio's rules channel and showed the custom icon. Offline ran 291 tests (288 passed, two skipped, one todo), fixture ran 316 (315 passed, one todo), and live ran 306 (303 passed, two skipped, one todo). JavaScript totaled 19,671 bytes gzipped and the largest page about 142 KB. The publishing switch remains off.
+
 ## 2026-11-29 (round 39) · Connect Studio Discord to the website (task 0017, ADR 0021)
 
 **Asked.** “Integrate everything mentioned and do smoke testing on roles and security.”
