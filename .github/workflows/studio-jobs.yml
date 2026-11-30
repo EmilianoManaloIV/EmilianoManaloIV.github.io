@@ -1,0 +1,50 @@
+name: Studio job feeds
+
+on:
+  schedule:
+    - cron: '23 16 * * *'
+  workflow_dispatch:
+
+# One run at a time, with the state file SHA also checked before each write (ADR 0022).
+concurrency:
+  group: studio-job-feeds
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  preview:
+    if: github.repository == 'EmilianoManaloIV/EmilianoManaloIV.github.io' && github.ref == 'refs/heads/main' && vars.STUDIO_JOBS_PUBLISH != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node tools/studio-jobs.mjs
+
+  publish:
+    if: github.repository == 'EmilianoManaloIV/EmilianoManaloIV.github.io' && github.ref == 'refs/heads/main' && vars.STUDIO_JOBS_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Publish Studio job digests
+        env:
+          STUDIO_JOBS_PUBLISH: ${{ vars.STUDIO_JOBS_PUBLISH }}
+          STUDIO_JOBS_SOFTWARE_WEBHOOK_URL: ${{ vars.STUDIO_JOBS_PUBLISH == 'true' && secrets.STUDIO_JOBS_SOFTWARE_WEBHOOK_URL || '' }}
+          STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL: ${{ vars.STUDIO_JOBS_PUBLISH == 'true' && secrets.STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL || '' }}
+          GITHUB_TOKEN: ${{ vars.STUDIO_JOBS_PUBLISH == 'true' && github.token || '' }}
+        run: node tools/studio-jobs.mjs

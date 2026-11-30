@@ -49,6 +49,10 @@ it so. These were back-filled from `CLAUDE.md` and ADRs 0001 to 0017 when the pr
   With role notifications configured, a shared R&D post or project can notify its own opt-in role
   on the first confirmed Discord delivery (task 0019, ADR 0021).
 
+- **R-17** Studio can show new software and technical art jobs from curated official employer boards
+  for Los Angeles, Orange County, and explicitly U.S.-remote roles. A daily preview or digest puts
+  early-career opportunities first (task 0020, ADR 0022).
+
 ## Qualities
 - **Q-01** Zero dependencies: no npm packages, frameworks, CDNs, or external stylesheet, script or font
   URLs; no inline scripts; fonts self-hosted (ADR 0001).

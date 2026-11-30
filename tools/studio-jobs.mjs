@@ -1,0 +1,321 @@
+import { pathToFileURL } from "node:url";
+
+const REPO = "EmilianoManaloIV/EmilianoManaloIV.github.io";
+const STATE_BRANCH = "social-publishing-state";
+const STATE_URL = `https://api.github.com/repos/${REPO}/contents/studio-jobs.json`;
+const STUDIO_GUILD = "1576818387529637888";
+const MAX_JOBS = 5;
+const SUPPRESS_EMBEDS = 4;
+
+const BOARDS = {
+  riotgames: "Riot Games",
+  naughtydog: "Naughty Dog",
+  sonyinteractiveentertainmentglobal: "Sony Interactive Entertainment",
+};
+const FEEDS = {
+  software: { channel: "software-jobs", setting: "SOFTWARE", id: "1576835792121233548" },
+  technicalArt: { channel: "technical-art-jobs", setting: "TECHNICAL_ART", id: "1576835836706693140" },
+};
+const LOCAL = /^(?:united states, )?(?:los angeles(?: county)?|hollywood|santa monica|culver city|burbank|glendale|pasadena|el segundo|long beach|playa vista|west hollywood|beverly hills|manhattan beach|sherman oaks|woodland hills|santa clarita|orange county|irvine|aliso viejo|anaheim|costa mesa|fullerton|huntington beach|laguna beach|lake forest|newport beach|santa ana|tustin)(?:, (?:ca|california|usa|united states))(?:, (?:usa|united states))?$/i;
+const US_REMOTE = /^(?:remote(?: based)?[ ,/-]+(?:u\.?s\.?a?\.?|united states)|remote \((?:u\.?s\.?a?\.?|united states)\)|(?:u\.?s\.?a?\.?|united states)[ ,/-]+remote(?: based)?)$/i;
+const TECHNICAL_ART = /\b(?:tech(?:nical)? (?:artists?|art interns?(?:hips)?|animators?)|(?:rigging|shader|pipeline) artists?|(?:rigging|pipeline) (?:td|technical directors?))\b/i;
+const SOFTWARE = /\b(?:(?:software(?: development)?|data|machine learning|anti[- ]cheat|gameplay|graphics|rendering|engine|tools|backend|back[- ]end|frontend|front[- ]end|full[- ]stack|firmware|application security|software security|site reliability|devops) (?:engineer(?:s|ing)?|developers?|programmers?)|(?:game|gameplay|graphics|rendering|tools|engine) programmers?|sdet)\b/i;
+const EARLY = /\b(?:interns?(?:hips)?|junior|jr\.?|associate|entry[- ]level|early[- ]career|new[- ]grad(?:uate)?s?|graduate engineer|(?:engineer|developer|programmer|artist) i)\b/i;
+const SENIOR = /\b(?:senior|sr\.?|lead|staff|principal|(?:engineer|developer|programmer|artist) (?:iii|iv|v))\b/i;
+const SNOWFLAKE = /^\d{17,20}$/;
+const SHA = /^[a-f0-9]{40}$/;
+
+class JobFeedError extends Error {}
+
+// Trust only the location label and role title supplied by the board (task 0020).
+function category(title, location) {
+  const locations = location.replace(/[–—]/g, "-").split(";").map((part) => part.trim());
+  if (!locations.some((part) => part === "Los Angeles" || LOCAL.test(part) || US_REMOTE.test(part))) return null;
+  if (/\b(?:manager|vice president|head of|chief|recruiter|producer|coordinator|talent acquisition)\b/i.test(title)) return null;
+  if (TECHNICAL_ART.test(title)) return "technicalArt";
+  if (SOFTWARE.test(title) && !/\bdirector\b/i.test(title)) return "software";
+  return null;
+}
+
+function officialLink(board, id, value) {
+  const greenhouse = `/${board}/jobs/${id}`;
+  const riot = `/en/work-with-us/job/${id}`;
+  if (value === `https://www.riotgames.com${riot}` ||
+      value === `https://www.riotgames.com${riot}?gh_jid=${id}`) {
+    return board === "riotgames" ? value : null;
+  }
+  for (const host of ["job-boards.greenhouse.io", "boards.greenhouse.io"]) {
+    if (value === `https://${host}${greenhouse}`) return value;
+  }
+  return null;
+}
+
+function cleanText(value) {
+  return value.replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+const validId = (id) => Number.isSafeInteger(id) && id > 0;
+
+function boardSnapshot(board, data) {
+  if (!Array.isArray(data?.jobs) || data.meta?.total !== data.jobs.length ||
+      data.jobs.some((job) => !validId(job?.id) || (job.internal_job_id !== null && !validId(job.internal_job_id)) ||
+        typeof job.title !== "string" ||
+        typeof job.location?.name !== "string" || typeof job.absolute_url !== "string")) {
+    throw new JobFeedError("incomplete Greenhouse response");
+  }
+
+  const ids = new Set();
+  const jobs = new Map();
+  for (const job of data.jobs) {
+    if (job.internal_job_id === null) continue; // Greenhouse prospect form, not an open requisition.
+    ids.add(job.internal_job_id);
+    const title = cleanText(job.title);
+    const location = cleanText(job.location.name);
+    const feed = category(title, location);
+    const url = officialLink(board, job.id, job.absolute_url);
+    if (!feed || !url || jobs.has(job.internal_job_id)) continue;
+    const priority = SENIOR.test(title) ? 2 : EARLY.test(title) ? 0 : 1;
+    jobs.set(job.internal_job_id, { key: `${board}:${job.internal_job_id}`, title, location, feed, url, priority, employer: BOARDS[board] });
+  }
+  return { board, ids: [...ids], jobs: [...jobs.values()] };
+}
+
+function markdown(text, limit) {
+  // The verified application URL is the only clickable link in a listing.
+  const plain = text.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+|\b(?:mailto|tel):\S+/gi, "[link removed]")
+    .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi, (domain) => domain.replaceAll(".", ".\u200B"));
+  const clipped = plain.length > limit ? plain.slice(0, limit - 1).toWellFormed() + "…" : plain;
+  return clipped.replace(/[\\`*_~|<>\[\]]/g, "\\$&");
+}
+
+function digest(feed, jobs) {
+  let content = `New Studio openings · #${FEEDS[feed].channel}`;
+  const keys = [];
+  // Stable sort preserves source order within each career level.
+  for (const job of jobs.filter((job) => job.feed === feed).sort((a, b) => a.priority - b.priority)) {
+    if (keys.length === MAX_JOBS) break;
+    const line = `\n• ${job.employer} — ${markdown(job.title, 105)} — ${markdown(job.location, 75)}\n<${job.url}>`;
+    if (content.length + line.length > 2000) break;
+    keys.push(job.key);
+    content += line;
+  }
+  return { keys, content };
+}
+
+// Never relay network exceptions, response bodies or request URLs into the logs.
+function http(fetch) {
+  return async (url, operation, options) => {
+    try {
+      return await fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(15000) });
+    } catch {
+      throw new JobFeedError(`${operation} request failed`);
+    }
+  };
+}
+
+async function jsonResponse(response, operation) {
+  if (!response.ok) throw new JobFeedError(`${operation} returned HTTP ${response.status}`);
+  try {
+    return await response.json();
+  } catch {
+    throw new JobFeedError(`${operation} returned invalid JSON`);
+  }
+}
+
+function liveDestinations(env) {
+  if (env.GITHUB_ACTIONS !== "true" || env.GITHUB_REPOSITORY !== REPO || env.GITHUB_REF !== "refs/heads/main") {
+    throw new JobFeedError("Live Studio jobs require this repository's main workflow");
+  }
+  if (!env.GITHUB_TOKEN) throw new JobFeedError("GITHUB_TOKEN is required for Studio jobs state");
+  const destinations = {};
+  for (const [feed, { setting, id: channel }] of Object.entries(FEEDS)) {
+    const prefix = `STUDIO_JOBS_${setting}`;
+    const webhook = env[`${prefix}_WEBHOOK_URL`];
+    const match = /^https:\/\/discord\.com\/api\/webhooks\/(\d{17,20})\/[A-Za-z0-9_-]{30,}$/.exec(webhook ?? "");
+    if (!match) {
+      throw new JobFeedError(`Configure ${prefix}_WEBHOOK_URL`);
+    }
+    destinations[feed] = { webhook, id: match[1], channel };
+  }
+  if (destinations.software.id === destinations.technicalArt.id) {
+    throw new JobFeedError("Studio jobs require two distinct webhook destinations");
+  }
+  return destinations;
+}
+
+function parseState(file) {
+  try {
+    if (file?.type !== "file" || file.encoding !== "base64" || !SHA.test(file.sha) || !file.content) throw new Error();
+    const state = JSON.parse(Buffer.from(file.content, "base64").toString("utf8"));
+    const { baselines, deliveries } = state;
+    const keyPattern = /^[a-z0-9]+:[1-9]\d*$/;
+    if (state.version !== 1 || !baselines || typeof baselines !== "object" || Array.isArray(baselines) ||
+        Object.values(baselines).some((ids) => !Array.isArray(ids) || !ids.every(validId)) ||
+        !Array.isArray(deliveries) || deliveries.some((entry) => !entry ||
+          !Object.hasOwn(FEEDS, entry.feed) || !Array.isArray(entry.keys) || !entry.keys.length ||
+          entry.keys.some((key) => typeof key !== "string" || !keyPattern.test(key)) ||
+          !["pending", "sent"].includes(entry.status) ||
+          typeof entry.claimedAt !== "string" || !Number.isFinite(Date.parse(entry.claimedAt)) ||
+          (entry.status === "sent" && (!SNOWFLAKE.test(entry.messageId) ||
+            !Number.isFinite(Date.parse(entry.deliveredAt)))))) throw new Error();
+    return state;
+  } catch {
+    throw new JobFeedError("Invalid Studio jobs state file");
+  }
+}
+
+async function openState(request, token) {
+  const headers = {
+    Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json",
+  };
+  const response = await request(`${STATE_URL}?ref=${STATE_BRANCH}`, "Read Studio jobs state", { headers });
+  const file = response.status === 404 ? null : await jsonResponse(response, "Read Studio jobs state");
+  const state = response.status === 404 ? { version: 1, baselines: {}, deliveries: [] } : parseState(file);
+  let sha = file?.sha;
+  return { state, async save(message) {
+    const content = JSON.stringify(state) + "\n";
+    if (Buffer.byteLength(content) > 1_000_000) throw new JobFeedError("Studio jobs state exceeds the Contents API read limit");
+    const saved = await jsonResponse(await request(STATE_URL, "Write Studio jobs state", {
+      method: "PUT", headers, body: JSON.stringify({
+        branch: STATE_BRANCH, sha, message, content: Buffer.from(content).toString("base64"),
+      }),
+    }), "Write Studio jobs state");
+    if (!SHA.test(saved?.content?.sha)) throw new JobFeedError("GitHub did not confirm the Studio jobs state write");
+    sha = saved.content.sha;
+  } };
+}
+
+async function checkDestination(request, { webhook, id, channel }) {
+  const info = await jsonResponse(await request(webhook, "Verify Discord webhook"), "Verify Discord webhook");
+  if (info?.type !== 1 || info.id !== id || info.guild_id !== STUDIO_GUILD || info.channel_id !== channel) {
+    throw new JobFeedError("Discord webhook does not match the configured Studio destination");
+  }
+}
+
+async function sendDigest(request, destination, content) {
+  const message = await jsonResponse(await request(destination.webhook + "?wait=true", "Send Discord digest", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content, allowed_mentions: { parse: [] }, flags: SUPPRESS_EMBEDS }),
+  }), "Send Discord digest");
+  if (typeof message?.id !== "string" || !SNOWFLAKE.test(message.id) ||
+      typeof message.channel_id !== "string" || !SNOWFLAKE.test(message.channel_id) ||
+      typeof message.timestamp !== "string" || !Number.isFinite(Date.parse(message.timestamp))) {
+    throw new JobFeedError("Discord did not return a valid digest receipt");
+  }
+  return { messageId: message.id, deliveredChannelId: message.channel_id,
+    deliveredAt: new Date(message.timestamp).toISOString() };
+}
+
+// Preview only reads the public boards. The request and report hooks support isolated tests.
+export async function runStudioJobs(env, { fetch = globalThis.fetch, report = console.log, now = () => new Date() } = {}) {
+  const live = env.STUDIO_JOBS_PUBLISH === "true";
+  const destinations = live ? liveDestinations(env) : null;
+  const request = http(fetch);
+  const snapshots = [];
+  let ok = true;
+  for (const [board, employer] of Object.entries(BOARDS)) {
+    const operation = "Read Greenhouse board";
+    try {
+      const response = await request(`https://boards-api.greenhouse.io/v1/boards/${board}/jobs`, operation);
+      snapshots.push(boardSnapshot(board, await jsonResponse(response, operation)));
+    } catch (error) {
+      report(`${employer}: ${error instanceof JobFeedError ? error.message : "board unavailable"}`);
+      ok = false;
+    }
+  }
+  if (!snapshots.length) return false;
+
+  if (!live) {
+    for (const [feed, { channel }] of Object.entries(FEEDS)) {
+      const { keys, content } = digest(feed, snapshots.flatMap((snapshot) => snapshot.jobs));
+      report(keys.length ? `Preview · ${content}` : `Preview · #${channel}: no matching jobs`);
+    }
+    return ok;
+  }
+
+  const { state, save } = await openState(request, env.GITHUB_TOKEN);
+  const unseeded = snapshots.filter(({ board }) => !Object.hasOwn(state.baselines, board));
+  if (unseeded.length) {
+    for (const { board, ids } of unseeded) state.baselines[board] = ids;
+    await save("Seed Studio jobs baselines");
+    for (const { board, ids } of unseeded) report(`${BOARDS[board]}: recorded ${ids.length} existing job IDs`);
+  }
+
+  const pending = state.deliveries.filter((entry) => entry.status === "pending").length;
+  if (pending) report(`Studio jobs: ${pending} pending digest(s) require manual reconciliation`);
+  const seen = new Set(state.deliveries.flatMap((entry) => entry.keys));
+  for (const [board, ids] of Object.entries(state.baselines)) {
+    for (const id of ids) seen.add(`${board}:${id}`);
+  }
+  const eligible = snapshots.flatMap(({ jobs }) => jobs).filter(({ key }) => !seen.has(key));
+  for (const [feed, { channel }] of Object.entries(FEEDS)) {
+    const claimedAt = now().toISOString();
+    const today = claimedAt.slice(0, 10);
+    const sent = state.deliveries.filter((entry) => entry.feed === feed);
+    if (sent.some((entry) => entry.status === "pending")) {
+      report(`#${channel}: paused until the pending delivery is reconciled`);
+      ok = false;
+      continue;
+    }
+    if (sent.some((entry) => entry.deliveredAt.slice(0, 10) === today)) {
+      report(`#${channel}: daily digest already sent`);
+      continue;
+    }
+    const { keys, content } = digest(feed, eligible);
+    if (!keys.length) {
+      report(`#${channel}: no new matching jobs`);
+      continue;
+    }
+
+    const destination = destinations[feed];
+    try {
+      await checkDestination(request, destination);
+    } catch (error) {
+      report(`#${channel}: ${error instanceof JobFeedError ? error.message : "destination unverified"}`);
+      ok = false;
+      continue;
+    }
+
+    const claim = { feed, keys, channelId: destination.channel, claimedAt, status: "pending" };
+    state.deliveries.push(claim);
+    await save(`Claim Studio digest for ${channel}`);
+    try {
+      await checkDestination(request, destination);
+    } catch (error) {
+      state.deliveries.pop();
+      await save(`Release unsent Studio digest for ${channel}`);
+      report(`#${channel}: ${error instanceof JobFeedError ? error.message : "destination unverified"}`);
+      ok = false;
+      continue;
+    }
+    try {
+      const receipt = await sendDigest(request, destination, content);
+      claim.messageId = receipt.messageId;
+      claim.deliveredAt = receipt.deliveredAt;
+      if (receipt.deliveredChannelId !== destination.channel) {
+        claim.deliveredChannelId = receipt.deliveredChannelId;
+        await save(`Record mismatched Studio digest receipt for ${channel}`);
+        report(`#${channel}: claim remains pending. Discord returned a different channel`);
+        ok = false;
+        continue;
+      }
+    } catch (error) {
+      report(`#${channel}: claim remains pending. ${error instanceof JobFeedError ? error.message : "delivery unconfirmed"}`);
+      ok = false;
+      continue;
+    }
+    claim.status = "sent";
+    await save(`Confirm Studio digest for ${channel}`);
+    report(`#${channel}: sent ${keys.length} job(s)`);
+  }
+  return ok;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  try {
+    if (!await runStudioJobs(process.env)) process.exitCode = 1;
+  } catch (error) {
+    console.error(error instanceof JobFeedError ? error.message : "Studio jobs failed");
+    process.exitCode = 1;
+  }
+}
