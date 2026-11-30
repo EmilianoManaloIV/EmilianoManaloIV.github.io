@@ -4,7 +4,7 @@
 - **Requirements:** R-06, R-11, R-12, R-15, R-16, Q-01, Q-04, Q-10, Q-11
 - **Decisions:** ADR 0021
 - **Model:** main session
-- **PR:** [Studio Discord integration](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pulls?q=is%3Apr+head%3Atask%2F0017-studio-discord)
+- **PR:** [#50](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/50)
 
 ## Goal
 
