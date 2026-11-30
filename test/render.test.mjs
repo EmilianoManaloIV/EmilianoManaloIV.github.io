@@ -619,6 +619,35 @@ test("an optional ORCID entry fills the record link and hides its list item when
   }
 });
 
+test("a Studio invite accepts public invite addresses and disappears when unset (task 0017)", () => {
+  const page = '<ul><li><a href="old" data-link="discord">Join Studio</a></li><li>Other profile</li></ul>';
+  for (const invite of ["https://discord.gg/Test_Studio", "https://discord.com/invite/Test-Studio/"]) {
+    const site = readSiteText(siteFile({}, { Discord: invite }));
+    assert.equal(applySiteText(page, site),
+      `<ul><li><a href="${invite}">Join Studio</a></li><li>Other profile</li></ul>`);
+  }
+  for (const links of [{ Discord: " " }, {}]) {
+    assert.equal(applySiteText(page, readSiteText(siteFile({}, links))), "<ul><li>Other profile</li></ul>");
+  }
+});
+
+test("invalid Studio invites are rejected without echoing a pasted webhook (task 0017)", () => {
+  const secret = "synthetic-private-token";
+  const webhook = "https://discord.com/api/webhooks/123/" + secret;
+  for (const invalid of [
+    "http://discord.gg/studio", "https://discord.gg.evil.example/studio",
+    "https://discord.gg@evil.example/studio", "https://discord.com/channels/123/456",
+    "https://discord.gg/", "https://discord.gg/studio?redirect=elsewhere", webhook,
+  ]) {
+    assert.throws(() => readSiteText(siteFile({}, { Discord: invalid })), (error) => {
+      assert.match(error.message, /Discord.*must be a public Discord invite link/);
+      assert.ok(!error.message.includes(invalid));
+      assert.ok(!error.message.includes(secret));
+      return true;
+    });
+  }
+});
+
 test("site text: the contact card gets the email and LinkedIn", () => {
   const vcf = "BEGIN:VCARD\nEMAIL;TYPE=INTERNET:TODO@example.com\nEND:VCARD\n";
   const out = applyVcard(vcf, readSiteText(siteFile()));

@@ -5,13 +5,14 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { publishSocial } from "../tools/publish-social.mjs";
+import { publishDiscord, publishSocial } from "../tools/publish-social.mjs";
 import { announcements, socialCandidate } from "../tools/social.mjs";
 
 const REPO = "EmilianoManaloIV/EmilianoManaloIV.github.io";
 const SITE = "https://emilianomanaloiv.github.io";
 const BRANCH = "social-publishing-state";
 const optInLabel = { name: "share: social" };
+const discordLabel = { name: "share: discord" };
 const galleryLabel = { name: "share: linkedin-gallery" };
 const noFetch = "globalThis.fetch = () => { process.exit(91); };";
 const root = join(import.meta.dirname, "..");
@@ -254,13 +255,17 @@ test("only opted-in owner discussions announce and comment photos never supply c
   ], "renaming an accepted Discussion only reads its existing record");
 });
 
-test("the live build and publisher follow a project's paginated opt-in and gallery labels (task 0016)", async (t) => {
+test("the live build and publishers follow a project's paginated opt-in and gallery labels (tasks 0016, 0017)", async (t) => {
   const empty = { hasNextPage: false, endCursor: null };
   const labelPages = {
     "project-opt-in": {
       nodes: [optInLabel], pageInfo: { hasNextPage: true, endCursor: "project-gallery" },
     },
-    "project-gallery": { nodes: [galleryLabel, { name: "skill: Hidden skill on next label page" }], pageInfo: empty },
+    "project-gallery": {
+      nodes: [galleryLabel, { name: "skill: Hidden skill on next label page" }],
+      pageInfo: { hasNextPage: true, endCursor: "project-discord" },
+    },
+    "project-discord": { nodes: [discordLabel], pageInfo: empty },
   };
   const summary = "This sketch draws shapes orbiting a point.";
   const current = {
@@ -289,7 +294,7 @@ test("the live build and publisher follow a project's paginated opt-in and galle
   const [post] = posts;
   assert.deepEqual(post, {
     kind: "project", number: 24, title: "Orbit Sketch", url: projectUrl,
-    text: summary, summary, updatedAt: current.updatedAt, linkedinGallery: true, revision: post.revision,
+    text: summary, summary, updatedAt: current.updatedAt, linkedinGallery: true, discord: true, revision: post.revision,
   });
   assert.match(post.revision, /^[a-f0-9]{64}$/);
   const page = readFileSync(join(out, projectPath, "index.html"), "utf8");
@@ -315,6 +320,319 @@ test("the live build and publisher follow a project's paginated opt-in and galle
   assert.ok(cursors.includes("project-opt-in"));
   assert.ok(cursors.includes("project-gallery"));
   assert.ok(!mock.calls.some(({ method }) => method === "HEAD"));
+
+  const discord = mockDiscord({
+    post, page, loadCurrent: (after) => after === null ? current : { ...current, labels: labelPages[after] },
+  });
+  assert.equal(await publishDiscord(posts, discordEnv, discord), true);
+  const discordCursors = discord.calls.filter(({ url }) => url === "https://api.github.com/graphql")
+    .map(({ payload }) => payload.variables.after);
+  assert.deepEqual(discordCursors, [null, "project-opt-in", "project-gallery", "project-discord",
+    null, "project-opt-in", "project-gallery", "project-discord"]);
+  assert.deepEqual(discord.submissions.map(({ input }) => input.embeds), [[{
+    title: post.title, url: projectUrl, color: 0x45e8a2, footer: { text: "Projects" }, description: summary,
+  }]]);
+  assert.ok(!discord.calls.some(({ method }) => method === "HEAD"));
+});
+
+const studio = { type: 1, guild_id: "1576818387529637888", channel_id: "1576818436602990672" };
+const fakeDiscordToken = "synthetic-private-discord-token";
+const webhook = "https://discord.com/api/webhooks/123456/" + fakeDiscordToken;
+const discordEndpoint = webhook + "?wait=true";
+const discordEnv = {
+  PAGES_DEPLOYED: "success", DISCORD_PUBLISH: "true", DISCORD_WEBHOOK_URL: webhook,
+  GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: REPO, GITHUB_REF: "refs/heads/main", GITHUB_TOKEN: "fake-github-token",
+};
+const discordPost = { ...candidate, discord: true, buffer: false };
+const discordDiscussion = { ...discussion, labels: { nodes: [discordLabel] } };
+const discordMessage = { id: "1234567890123456789", channel_id: studio.channel_id };
+
+function mockDiscord({ destination = studio, send = () => Response.json(discordMessage), ...options } = {}) {
+  const mock = mockPublisher({ post: discordPost, current: discordDiscussion, ...options });
+  const fetch = mock.fetch;
+  const submissions = [];
+  return {
+    ...mock, submissions,
+    async fetch(url, { method = "GET", ...request } = {}) {
+      if (url === webhook || url === discordEndpoint) {
+        const { body, headers, redirect } = request;
+        mock.calls.push({ url, method });
+        assert.equal(redirect, "error");
+        if (url === webhook) {
+          assert.equal(method, "GET");
+          assert.equal(body, undefined);
+          return Response.json(destination);
+        }
+        assert.equal(method, "POST");
+        assert.equal(headers["Content-Type"], "application/json");
+        submissions.push({ input: JSON.parse(body), stateAtSubmission: mock.states.at(-1) });
+        return send();
+      }
+      return fetch(url, { method, ...request });
+    },
+  };
+}
+
+test("Discord-only, Buffer-only, and dual opt-ins preview independently (task 0017)", async (t) => {
+  const content = structuredClone(fixture);
+  const tags = new Map([[11, [discordLabel]], [24, [optInLabel, discordLabel]], [12, [discordLabel]],
+    [23, [discordLabel]], [3, [discordLabel]]]);
+  for (const item of content.discussions) {
+    if (tags.has(item.number)) item.labels = { nodes: tags.get(item.number) };
+  }
+  const { out, posts } = buildFixture(t, content);
+  assert.deepEqual(posts.map(({ number, buffer, discord }) => [number, buffer, discord]).sort((a, b) => a[0] - b[0]), [
+    [11, false, true], [14, undefined, undefined], [24, undefined, true],
+  ]);
+  for (const post of posts) {
+    const page = readFileSync(join(out, new URL(post.url).pathname, "index.html"), "utf8");
+    assert.match(post.revision, /^[a-f0-9]{64}$/);
+    assert.ok(page.includes(`<!-- social-revision: ${post.revision} -->`));
+  }
+  const mock = mockDiscord();
+  assert.equal(await publishDiscord(posts, { ...discordEnv, DISCORD_PUBLISH: "false", SOCIAL_PUBLISH: "true" }, mock), true);
+  assert.deepEqual(mock.reports.map(([{ number }, channel, status]) => [number, channel, status]).sort(), [
+    [11, "discord", "preview"], [24, "discord", "preview"],
+  ]);
+  mock.reports.length = 0;
+  assert.equal(await publishSocial(posts, { ...discordEnv, SOCIAL_PUBLISH: "false" }, mock), true);
+  assert.deepEqual(mock.reports.map(([{ number }, channel, status]) => [number, channel, status]).sort(), [
+    [14, "instagram", "preview"], [14, "linkedin", "preview"], [14, "x", "preview"],
+    [24, "instagram", "preview"], [24, "linkedin", "preview"], [24, "x", "preview"],
+  ]);
+  assert.equal(await publishSocial(posts.filter(({ number }) => number === 11), { ...discordEnv, SOCIAL_PUBLISH: "true" }, mock), true);
+  assert.equal(await publishDiscord(posts.filter(({ number }) => number === 14), discordEnv, mock), true);
+  assert.deepEqual(mock.calls, []);
+});
+
+test("Discord sends only to the verified Studio endpoint, with mentions disabled and one hashed author photo (task 0017)", async (t) => {
+  const content = structuredClone(fixture);
+  const article = content.discussions.find(({ number }) => number === 14);
+  article.labels.nodes = [discordLabel];
+  article.bodyHTML += attachArticlePreview(content, "studio-author", "The author's preview");
+  article.comments.nodes[0].bodyHTML += attachJpeg(content, "studio-visitor", "A visitor's image");
+  const { out, posts } = buildFixture(t, content);
+  const [post] = posts;
+  assert.equal(posts.length, 1);
+  const photo = fixturePhoto(content, "studio-author.png", "The author's preview");
+  const page = readFileSync(join(out, new URL(post.url).pathname, "index.html"), "utf8");
+  assert.match(page, /alt="A visitor&#39;s image"/);
+  assert.deepEqual(readFileSync(join(out, new URL(photo.url).pathname)), articlePreview);
+  const mock = mockDiscord({ post, page, headImage: livePhoto });
+
+  assert.equal(await publishDiscord(posts, discordEnv, mock), true);
+  assert.deepEqual(mock.calls.filter(({ url }) => url.startsWith("https://discord.com/")), [
+    { method: "GET", url: webhook }, { method: "POST", url: discordEndpoint },
+  ]);
+  assert.deepEqual(mock.calls.filter(({ method }) => method === "HEAD").map(({ url }) => url), [photo.url]);
+  const [submission] = mock.submissions;
+  assert.deepEqual(submission.input, {
+    allowed_mentions: { parse: [] },
+    embeds: [{
+      title: post.title, url: post.url, description: post.summary, color: 0x45e8a2,
+      footer: { text: "R&D" }, image: { url: photo.url },
+    }],
+  });
+  const { discord: claim } = submission.stateAtSubmission;
+  assert.ok(Number.isFinite(Date.parse(claim.attemptedAt)));
+  assert.deepEqual(claim, {
+    channelId: studio.channel_id, url: post.url, revision: post.revision, attemptedAt: claim.attemptedAt, status: "pending",
+  });
+  assert.deepEqual(mock.states, [
+    { discord: claim }, { discord: { ...claim, status: "accepted", discordId: discordMessage.id } },
+  ]);
+  assert.ok(!JSON.stringify(mock.states).includes(fakeDiscordToken));
+
+  const before = mock.calls.length;
+  assert.equal(await publishDiscord([{ ...post, revision: "a".repeat(64) }], discordEnv, mock), true);
+  assert.deepEqual(mock.calls.slice(before).map(({ method, url }) => [method, url]), [
+    ["GET", `https://api.github.com/repos/${REPO}/contents/${post.number}.json?ref=${BRANCH}`],
+  ], "a later deployment cannot replay a confirmed send");
+});
+
+test("Discord rejects remote and unhashed manifest photos and drops an unavailable hashed photo (task 0017)", async () => {
+  const mock = mockDiscord();
+  for (const url of [
+    "https://github.com/user-attachments/assets/test.png",
+    discordPost.url + "author.png",
+    SITE + "/assets/img/rd-social.jpg",
+    SITE + "/rd/99-other/social-" + "a".repeat(64) + ".png",
+  ]) {
+    await assert.rejects(publishDiscord([{ ...discordPost, images: { x: { url } } }], discordEnv, mock),
+      /Invalid article or image URL/);
+  }
+  assert.deepEqual(mock.calls, []);
+
+  const url = discordPost.url + "social-" + "b".repeat(64) + ".png";
+  const unreachable = mockDiscord({ headImage: () => new Response(null, { status: 404 }) });
+  assert.equal(await publishDiscord([{ ...discordPost, images: { x: { url } } }], discordEnv, unreachable), true);
+  assert.deepEqual(unreachable.calls.filter(({ method }) => method === "HEAD").map((call) => call.url), [url]);
+  assert.equal(unreachable.submissions.length, 1);
+  assert.ok(!("image" in unreachable.submissions[0].input.embeds[0]));
+});
+
+test("Discord requires a successful production deployment, the current owner opt-in, and the canonical revision (task 0017)", async (t) => {
+  const cases = [
+    ["failed Pages deploy", { PAGES_DEPLOYED: "failure" }, {}, true],
+    ["other branch", { GITHUB_REF: "refs/heads/preview" }, {}, /production workflow/],
+    ["different owner", {}, { current: { ...discordDiscussion, author: { login: "someone-else" } } }, true],
+    ["different category", {}, { current: { ...discordDiscussion, category: { name: "Guestbook" } } }, true],
+    ["Buffer label only", {}, { current: discussion }, true],
+    ["an updated Discussion", {}, { current: { ...discordDiscussion, updatedAt: "2026-11-29T19:00:00Z" } }, false],
+    ["stale Pages revision", {}, { page: `<link rel="canonical" href="${discordPost.url}"><!-- social-revision: stale -->` }, false],
+    ["wrong canonical URL", {}, { page: `<link rel="canonical" href="${SITE}/"><!-- social-revision: ${discordPost.revision} -->` }, false],
+  ];
+  for (const [name, changes, options, expected] of cases) {
+    await t.test(name, async () => {
+      const mock = mockDiscord(options);
+      const result = publishDiscord([discordPost], { ...discordEnv, ...changes }, mock);
+      if (expected instanceof RegExp) await assert.rejects(result, expected);
+      else assert.equal(await result, expected);
+      assert.ok(!mock.calls.some(({ url }) => url.startsWith("https://discord.com/")));
+      assert.deepEqual(mock.states, []);
+      if (changes.PAGES_DEPLOYED) {
+        assert.deepEqual(mock.calls, []);
+        assert.deepEqual(mock.reports, []);
+      }
+    });
+  }
+});
+
+test("Discord rechecks the opt-in after claiming the send (task 0017)", async () => {
+  let current = discordDiscussion;
+  const mock = mockDiscord({
+    loadCurrent: () => current,
+    onStateWrite: () => { current = discussion; },
+  });
+  assert.equal(await publishDiscord([discordPost], discordEnv, mock), true);
+  assert.ok(!mock.calls.some(({ url }) => url.startsWith("https://discord.com/")));
+  assert.deepEqual(mock.states.map(({ discord }) => discord.status), ["pending", "not_sent"]);
+  assert.equal(mock.states.at(-1).discord.reason, "discussion no longer eligible");
+});
+
+test("Discord refuses a webhook for another channel, guild, or webhook type (task 0017)", async (t) => {
+  for (const [field, value] of [["channel_id", "123"], ["guild_id", "456"], ["type", 2]]) {
+    await t.test(field, async () => {
+      const mock = mockDiscord({ destination: { ...studio, [field]: value } });
+      assert.equal(await publishDiscord([discordPost], discordEnv, mock), false);
+      assert.deepEqual(mock.calls.filter(({ url }) => url.startsWith("https://discord.com/")), [{ method: "GET", url: webhook }]);
+      assert.deepEqual(mock.states.map(({ discord }) => discord.status), ["pending", "not_sent"]);
+      assert.match(mock.reports.at(-1)[2], /Could not verify the Studio #website-updates webhook destination/);
+    });
+  }
+});
+
+test("a webhook changed during the claim is checked again before Discord can send (task 0017)", async () => {
+  const destination = { ...studio };
+  const mock = mockDiscord({ destination, onStateWrite: () => { destination.channel_id = "1234567890123456789"; } });
+  assert.equal(await publishDiscord([discordPost], discordEnv, mock), false);
+  assert.deepEqual(mock.submissions, []);
+  assert.equal(mock.states.at(-1).discord.status, "not_sent");
+});
+
+test("a Discord confirmation in a different channel preserves the IDs for review (task 0017)", async () => {
+  const deliveredChannelId = "1234567890123456788";
+  const mock = mockDiscord({ send: () => Response.json({ ...discordMessage, channel_id: deliveredChannelId }) });
+  assert.equal(await publishDiscord([discordPost], discordEnv, mock), false);
+  const claim = mock.states.at(-1).discord;
+  assert.equal(claim.status, "pending");
+  assert.equal(claim.discordId, discordMessage.id);
+  assert.equal(claim.deliveredChannelId, deliveredChannelId);
+  assert.match(mock.reports.at(-1)[2], /confirmed delivery to a different channel/);
+  assert.equal(await publishDiscord([discordPost], discordEnv, mock), false);
+  assert.equal(mock.submissions.length, 1);
+});
+
+test("a malformed announcement for only one destination does not block the other (task 0017)", async () => {
+  const malformed = { updatedAt: "invalid" };
+  const buffer = mockPublisher();
+  const discord = mockDiscord();
+  const preview = { PAGES_DEPLOYED: "success" };
+  assert.equal(await publishSocial([candidate, { ...discordPost, ...malformed }], preview, buffer), true);
+  assert.equal(await publishDiscord([discordPost, { ...candidate, ...malformed }], preview, discord), true);
+  assert.equal(buffer.reports.length, 3);
+  assert.equal(discord.reports.length, 1);
+});
+
+test("Discord leaves ambiguous confirmations pending and never replays them (task 0017)", async (t) => {
+  const outcomes = {
+    "timeout": () => { throw new Error("Synthetic request error at " + webhook); },
+    "server error": () => new Response(webhook, { status: 502 }),
+    "empty success": () => new Response(null, { status: 204 }),
+    "missing message ID": () => Response.json({ channel_id: studio.channel_id }),
+    "invalid message ID": () => Response.json({ ...discordMessage, id: "invalid" }),
+    "message ID as a number": () => Response.json({ ...discordMessage, id: 1234567890123456789 }),
+    "message ID as an array": () => Response.json({ ...discordMessage, id: [discordMessage.id] }),
+    "wrong confirmation channel": () => Response.json({ ...discordMessage, channel_id: "123" }),
+  };
+  for (const [name, send] of Object.entries(outcomes)) {
+    await t.test(name, async () => {
+      const mock = mockDiscord({ send });
+      assert.equal(await publishDiscord([discordPost], discordEnv, mock), false);
+      assert.equal(mock.submissions.length, 1);
+      assert.deepEqual(mock.states.map(({ discord }) => discord.status), ["pending"]);
+      assert.equal(mock.reports.at(-1)[2], "outcome unknown (pending)");
+      const before = mock.calls.length;
+      assert.equal(await publishDiscord([discordPost], discordEnv, mock), false);
+      assert.equal(mock.calls.length, before + 1, "rerun reads only the pending status");
+      assert.equal(mock.submissions.length, 1);
+      assert.equal(mock.reports.at(-1)[2], "needs review (pending)");
+      assert.ok(!JSON.stringify([mock.reports, mock.states]).includes(fakeDiscordToken));
+    });
+  }
+});
+
+test("a Discord rate limit leaves a reusable claim for a later run (task 0017)", async () => {
+  let attempts = 0;
+  const mock = mockDiscord({
+    send: () => ++attempts === 1
+      ? new Response(webhook, { status: 429, headers: { "Retry-After": "1" } })
+      : Response.json(discordMessage),
+  });
+  assert.equal(await publishDiscord([discordPost], discordEnv, mock), false);
+  assert.equal(attempts, 1, "the rate-limited run sends only once");
+  assert.equal(mock.states.at(-1).discord.reason, "waiting for Discord rate limit");
+  assert.equal(mock.reports.at(-1)[2], "waiting for Discord rate limit");
+  assert.equal(await publishDiscord([discordPost], discordEnv, mock), true);
+  assert.deepEqual(mock.states.map(({ discord }) => discord.status), ["pending", "not_sent", "pending", "accepted"]);
+  assert.deepEqual(mock.submissions.map(({ input }) => input), [mock.submissions[0].input, mock.submissions[0].input]);
+  assert.equal(mock.states.at(-1).discord.discordId, discordMessage.id);
+  assert.ok(!JSON.stringify([mock.reports, mock.states]).includes(fakeDiscordToken));
+});
+
+test("the Discord CLI previews the card without requests or webhook details in summary and logs (task 0017)", (t) => {
+  const content = structuredClone(fixture);
+  const article = content.discussions.find(({ number }) => number === 14);
+  article.labels.nodes = [discordLabel];
+  article.bodyHTML += attachArticlePreview(content, "studio-preview", "The author's preview");
+  const photo = fixturePhoto(content, "studio-preview.png", "The author's preview");
+  const { manifest } = buildFixture(t, content);
+  for (const enabled of [false, true]) {
+    const summaryPath = join(manifest, "..", `summary-${enabled}.md`);
+    const result = spawnSync(process.execPath, [
+      "--import", "data:text/javascript," + encodeURIComponent(noFetch),
+      join(root, "tools", "publish-social.mjs"), manifest, "--discord",
+    ], {
+      cwd: root, encoding: "utf8", timeout: 15_000,
+      env: {
+        ...discordEnv, GITHUB_STEP_SUMMARY: summaryPath, DISCORD_PUBLISH: String(enabled),
+        DISCORD_WEBHOOK_URL: enabled ? webhook + "?invalid=true" : webhook,
+      },
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, enabled ? 1 : 0, result.stderr + result.stdout);
+    const summary = readFileSync(summaryPath, "utf8");
+    assert.ok(!(summary + result.stdout + result.stderr).includes(fakeDiscordToken));
+    if (enabled) {
+      assert.match(summary, /Configure the Studio webhook secret/);
+      assert.match(result.stderr, /Configure the Studio webhook secret/);
+    } else {
+      assert.match(summary, /Discussion #14 · Discord: preview/);
+      assert.ok(summary.includes(`<a href="${candidate.url}">${candidate.title}</a>`));
+      assert.ok(summary.includes(`<p>${candidate.summary}</p>`));
+      assert.ok(summary.includes(`![Discord card thumbnail](${photo.url})`));
+    }
+  }
 });
 
 function optedInProject() {

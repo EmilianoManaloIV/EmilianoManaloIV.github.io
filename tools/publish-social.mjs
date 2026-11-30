@@ -2,8 +2,8 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { escapeHtml } from "./render.mjs";
 import {
-  CHANNELS, COVER, PHOTO_LIMITS, WAIT_FOR_GALLERY, WAIT_FOR_PROJECT_PHOTO,
-  coverImage, revisionMarker, runSocial, socialKind, socialPath, wantsLinkedInGallery, wantsSocial,
+  CHANNELS, COVER, DISCORD_DESTINATION_UNVERIFIED, PHOTO_LIMITS, WAIT_FOR_DISCORD, WAIT_FOR_GALLERY, WAIT_FOR_PROJECT_PHOTO,
+  coverImage, revisionMarker, runSocial, socialKind, socialPath, wantsDiscord, wantsLinkedInGallery, wantsSocial,
 } from "./social.mjs";
 
 const SITE = "https://emilianomanaloiv.github.io";
@@ -11,7 +11,7 @@ const REPO = "EmilianoManaloIV/EmilianoManaloIV.github.io";
 const STATE_BRANCH = "social-publishing-state";
 const BUFFER_API = "https://api.buffer.com";
 const SERVICES = { linkedin: "linkedin", x: "twitter", instagram: "instagram" };
-const NAMES = { linkedin: "LinkedIn", x: "X", instagram: "Instagram" };
+const NAMES = { linkedin: "LinkedIn", x: "X", instagram: "Instagram", discord: "Discord" };
 const CURRENT_DISCUSSION = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
     discussion(number: $number) {
@@ -37,7 +37,7 @@ function reportLine(post, channel, status, message) {
   if (!message) return "- " + heading + "\n";
   const card = message.photos?.length ? undefined : message.linkAttachment;
   const photo = card?.thumbnail ?? message.image;
-  const photos = (message.photos ?? (photo ? [photo] : [])).slice(0, PHOTO_LIMITS[channel]);
+  const photos = (message.photos ?? (photo ? [photo] : [])).slice(0, PHOTO_LIMITS[channel] ?? 1);
   const format = post.kind === "project" && channel === "instagram" && !photos.length ? WAIT_FOR_PROJECT_PHOTO
     : card ? "Link card" : photos.length > 1 ? `Photo gallery (${photos.length})` : photos.length ? "Single photo" : "Text and link";
   const images = photos.map(({ url }, index) => `![${NAMES[channel]} ${card ? "card thumbnail" : "image " + (index + 1)}](${url})`).join("\n\n");
@@ -100,7 +100,7 @@ async function eligibility(post, channel, github, request) {
     const kind = socialKind(discussion);
     if (!kind) return "discussion no longer eligible";
     if (SITE + socialPath({ ...discussion, kind }) !== post.url) return "discussion moved or renamed";
-    social ||= wantsSocial(discussion);
+    social ||= channel === "discord" ? wantsDiscord(discussion) : wantsSocial(discussion);
     gallery ||= wantsLinkedInGallery(discussion);
     if (social && (channel !== "linkedin" || gallery)) break;
     const { pageInfo } = discussion.labels;
@@ -122,6 +122,16 @@ async function eligibility(post, channel, github, request) {
   return "waiting for live page";
 }
 
+async function liveImage({ url }, request) {
+  try {
+    const photo = await request(url, { method: "HEAD" });
+    const type = url.endsWith(".png") ? "image/png" : "image/jpeg";
+    return photo.ok && photo.headers.get("content-type")?.split(";")[0] === type;
+  } catch {
+    return false;
+  }
+}
+
 function bufferClient({ key, organization, channelIds }, request) {
   const queryBuffer = async (query, variables) => {
     const response = await request(BUFFER_API, {
@@ -135,17 +145,8 @@ function bufferClient({ key, organization, channelIds }, request) {
   let channels;
 
   const reject = (reason) => ({ rejection: { status: "rejected", reason } });
-  async function liveImage({ url }) {
-    try {
-      const photo = await request(url, { method: "HEAD" });
-      const type = url.endsWith(".png") ? "image/png" : "image/jpeg";
-      return photo.ok && photo.headers.get("content-type")?.split(";")[0] === type;
-    } catch {
-      return false;
-    }
-  }
   async function availablePhotos(photos, limit) {
-    const reachable = await Promise.all(photos.map(async (photo) => await liveImage(photo) ? photo : null));
+    const reachable = await Promise.all(photos.map(async (photo) => await liveImage(photo, request) ? photo : null));
     return reachable.filter(Boolean).slice(0, limit);
   }
   async function prepare(channel, { text, image, photos = image ? [image] : [], linkAttachment }, post) {
@@ -167,12 +168,12 @@ function bufferClient({ key, organization, channelIds }, request) {
       if (channel === "linkedin" && !available.length) {
         const { thumbnail, ...card } = linkAttachment;
         // In gallery mode, an unavailable thumbnail was already checked with the other photos.
-        if (!photos.length && thumbnail && await liveImage(thumbnail)) card.thumbnail = thumbnail;
+        if (!photos.length && thumbnail && await liveImage(thumbnail, request)) card.thumbnail = thumbnail;
         input.metadata = { linkedin: { linkAttachment: card } };
       } else if (channel === "instagram") {
         if (!available.length) {
           const fallback = coverImage(SITE);
-          if (photos.some(({ url }) => url === fallback.url) || !(await liveImage(fallback))) {
+          if (photos.some(({ url }) => url === fallback.url) || !(await liveImage(fallback, request))) {
             return reject("The Instagram JPEG and fallback are unavailable on the live site.");
           }
           available.push(fallback);
@@ -209,15 +210,73 @@ function bufferClient({ key, organization, channelIds }, request) {
   return { prepare, send };
 }
 
+const DISCORD_DESTINATION = { guild: "1576818387529637888", channel: "1576818436602990672" };
+
+function discordPreview(post) {
+  const clip = (text, limit) => text.length > limit ? text.slice(0, limit - 1).toWellFormed() + "…" : text;
+  const thumbnail = post.images?.x ?? post.images?.linkedin;
+  return { discord: {
+    text: post.kind === "project" ? "Projects" : "R&D",
+    linkAttachment: {
+      url: post.url, title: clip(post.title, 256), description: clip(post.summary ?? "", 450), thumbnail,
+    },
+  } };
+}
+
+function discordClient(webhook, request) {
+  return {
+    async prepare(_channel, { text, linkAttachment }) {
+      const { title, description, url, thumbnail } = linkAttachment;
+      const embed = { title, url, color: 0x45e8a2, footer: { text }, ...(description && { description }) };
+      if (thumbnail && await liveImage(thumbnail, request)) embed.image = { url: thumbnail.url };
+      return { input: { allowed_mentions: { parse: [] }, embeds: [embed] } };
+    },
+    async send(input) {
+      // Check after the claim and final page lookup so a webhook move cannot reuse an earlier check.
+      const info = await request(webhook).then((response) => response.ok ? response.json() : null).catch(() => null);
+      if (info?.type !== 1 || info.guild_id !== DISCORD_DESTINATION.guild || info.channel_id !== DISCORD_DESTINATION.channel) {
+        return { status: "not_sent", reason: DISCORD_DESTINATION_UNVERIFIED };
+      }
+      const response = await request(webhook + "?wait=true", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+      });
+      if (response.status === 429) return { status: "not_sent", reason: WAIT_FOR_DISCORD };
+      if ([400, 401, 403, 404].includes(response.status)) {
+        return { status: "rejected", reason: "Discord declined the webhook request." };
+      }
+      if (response.ok) {
+        const message = await response.json();
+        if (typeof message?.id === "string" && /^\d{17,20}$/.test(message.id)) {
+          if (message.channel_id === DISCORD_DESTINATION.channel) return { status: "accepted", discordId: message.id };
+          if (typeof message.channel_id === "string" && /^\d{17,20}$/.test(message.channel_id)) {
+            return { status: "pending", reason: "Discord confirmed delivery to a different channel; check the recorded message ID.",
+              discordId: message.id, deliveredChannelId: message.channel_id };
+          }
+        }
+      }
+      throw new Error("Could not confirm the Discord submission");
+    },
+  };
+}
+
+function requireProduction(env) {
+  if (env.GITHUB_ACTIONS !== "true" || env.GITHUB_REPOSITORY !== REPO || env.GITHUB_REF !== "refs/heads/main") {
+    throw new PublishingError("Social publishing requires this repository's production workflow");
+  }
+}
+
+const makeRequest = (fetch) => (url, options) =>
+  fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(15000) });
+
 // Entry point shared with the mock integration test. Production endpoints are fixed.
 export async function publishSocial(posts, env, { fetch = globalThis.fetch, report } = {}) {
   if (env.PAGES_DEPLOYED !== "success") return true;
+  posts = posts.filter((post) => post.buffer !== false);
+  validatePosts(posts);
   const enabled = env.SOCIAL_PUBLISH === "true";
   let channelIds;
   if (enabled && posts.length) {
-    if (env.GITHUB_ACTIONS !== "true" || env.GITHUB_REPOSITORY !== REPO || env.GITHUB_REF !== "refs/heads/main") {
-      throw new PublishingError("Social publishing requires this repository's production workflow");
-    }
+    requireProduction(env);
     try {
       channelIds = JSON.parse(env.BUFFER_CHANNEL_IDS || "{}");
     } catch {
@@ -229,6 +288,17 @@ export async function publishSocial(posts, env, { fetch = globalThis.fetch, repo
     }
   }
 
+  const request = makeRequest(fetch);
+  const github = githubClient(env.GITHUB_TOKEN, request);
+  return runSocial({
+    posts, enabled, report, channelIds,
+    eligible: (post, channel) => eligibility(post, channel, github, request),
+    loadState: (number) => loadState(github, number),
+    ...bufferClient({ key: env.BUFFER_API_KEY, organization: env.BUFFER_ORGANIZATION_ID, channelIds }, request),
+  });
+}
+
+function validatePosts(posts) {
   for (const post of posts) {
     const prefix = SITE + socialPath(post);
     const localPhoto = (photo, pattern) => typeof photo?.url === "string" &&
@@ -246,29 +316,50 @@ export async function publishSocial(posts, env, { fetch = globalThis.fetch, repo
         prefix !== post.url ||
         !instagramImage ||
         !optionalPhotos.every((photo) => localPhoto(photo, /^social-[a-f0-9]{64}\.(jpg|png)$/)) ||
-        !validGalleries || (post.linkedinGallery !== undefined && typeof post.linkedinGallery !== "boolean")) {
+        !validGalleries || (post.linkedinGallery !== undefined && typeof post.linkedinGallery !== "boolean") ||
+        ![undefined, true].includes(post.discord) ||
+        (post.buffer !== undefined && (post.buffer !== false || post.discord !== true))) {
       throw new PublishingError("Invalid article or image URL in the social manifest");
     }
   }
+}
 
-  const request = (url, options) => fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(15000) });
+export async function publishDiscord(posts, env, { fetch = globalThis.fetch, report } = {}) {
+  if (env.PAGES_DEPLOYED !== "success") return true;
+  const selected = posts.filter((post) => post.discord === true);
+  validatePosts(selected);
+  const enabled = env.DISCORD_PUBLISH === "true";
+  const webhook = env.DISCORD_WEBHOOK_URL ?? "";
+  if (enabled && selected.length) {
+    requireProduction(env);
+    if (!env.GITHUB_TOKEN || !/^https:\/\/discord\.com\/api\/webhooks\/[0-9]+\/[A-Za-z0-9_-]+$/.test(webhook)) {
+      throw new PublishingError("Configure the Studio webhook secret before enabling Discord publishing");
+    }
+  }
+  const request = makeRequest(fetch);
   const github = githubClient(env.GITHUB_TOKEN, request);
   return runSocial({
-    posts, enabled, report, channelIds,
+    posts: selected, enabled, report, channels: ["discord"], messagesFor: discordPreview,
+    channelIds: { discord: DISCORD_DESTINATION.channel },
     eligible: (post, channel) => eligibility(post, channel, github, request),
     loadState: (number) => loadState(github, number),
-    ...bufferClient({ key: env.BUFFER_API_KEY, organization: env.BUFFER_ORGANIZATION_ID, channelIds }, request),
+    ...discordClient(webhook, request),
   });
 }
+
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const summary = process.env.GITHUB_STEP_SUMMARY;
   const output = (text) => summary ? appendFileSync(summary, text) : process.stdout.write(text);
   try {
     const posts = JSON.parse(readFileSync(process.argv[2], "utf8"));
-    output("## Social announcements\n\n");
-    if (!posts.length) output("No tagged R&D posts or projects in this deployment.\n");
-    const done = await publishSocial(posts, process.env, {
+    const discord = process.argv[3] === "--discord";
+    output(discord ? "## Discord announcements\n\n" : "## Social announcements\n\n");
+    if (!posts.some((post) => discord ? post.discord === true : post.buffer !== false)) {
+      output("No tagged R&D posts or projects in this deployment.\n");
+    }
+    const publish = discord ? publishDiscord : publishSocial;
+    const done = await publish(posts, process.env, {
       report: (...args) => output(reportLine(...args)),
     });
     if (!done) process.exitCode = 1;

@@ -10,6 +10,7 @@ For how the site was made and how it works inside, see the [README](../README.md
 - [Update your CV](#update-your-cv)
 - [Publish an R&D post](#publish-an-rd-post)
 - [Announce an R&D post or project on social media](#announce-an-rd-post-on-social-media)
+- [Connect the Studio Discord server](#connect-the-studio-discord-server)
 - [Add a project](#add-a-project)
 - [Add a video clip](#add-a-video-clip)
 - [Skills on the About page](#skills-on-the-about-page)
@@ -176,6 +177,81 @@ for **Social announcements** to finish before checking Buffer's queue, Sent hist
 account. If you find the announcement, change the status to `accepted`. If you confirm the request
 was rejected, remove that channel's entry and rerun. Leave the claim in place while the outcome is
 uncertain. Keep accepted entries so edits and renames cannot submit them a second time.
+
+## Connect the Studio Discord server
+
+The Discord icon in the site's social rows opens Studio's public join link.
+Enter that link after `Discord:` under **Links** in `site-text.md`. A blank
+entry hides the icon. Use a public `discord.gg` or `discord.com/invite`
+link for Studio. The webhook URL belongs in Actions secrets.
+
+1. In Studio, enable **Community** and follow Discord's verification, media
+   filtering, rules channel, and moderator updates setup. Keep general,
+   Projects, R&D, Guestbook, and voice visible to ordinary members.
+2. Create **Studio Files** as a role-exclusive category with no added roles.
+   Create `#file-storage` inside it and keep permissions synced. For a single
+   file channel you can instead create it as a private channel with no added roles.
+   Check the result from **View Server As Role** or the no-role Onboarding preview. It
+   should see the public channels and be unable to see the file channel.
+   Check every role members may receive. Discord administrators can bypass
+   channel restrictions.
+3. Keep `#website-updates` readable by members and deny posting, thread creation,
+   and posting in threads for `@everyone`. Studio uses an incoming webhook named
+   **Amodeus** with a mint tesseract avatar. Keep it assigned to `#website-updates`.
+4. Create your public join link after the permissions check, copy it into
+   `site-text.md`, and deploy. If the invite is revoked, replace the link
+   or clear the entry.
+
+[Community setup](https://support.discord.com/hc/en-us/articles/360047132851-Enabling-Your-Community-Server)
+[Role preview](https://support.discord.com/hc/en-us/articles/360055709773-View-Server-As-Role-Permission-Guide)
+
+### Welcome and moderate members
+
+Studio's Onboarding preview shows what a newcomer without a role can see.
+The Server Guide links to the rules and Guestbook and offers Projects and
+R&D as public onboarding choices. Keep private channels and staff roles
+out of onboarding answers.
+
+Use Rules Screening for new members. Keep mention spam blocking and raid
+protection enabled. Set up suspected spam blocking with alerts delivered
+to the private `#moderator-only` channel. Keep moderation access limited
+to the people who actually moderate.
+
+Studio's rules are based on the site's [ethics and professional practice references](https://emilianomanaloiv.github.io/about/#ethics).
+
+1. **Put people and public welfare first.** Critique ideas and work with care. Harassment, threats, hate, and personal attacks are out of bounds.
+2. **Be honest about technical work.** Distinguish a demo from a verified result. Describe known limits, safety risks, and mistakes that affect someone using or learning from your work.
+3. **Respect privacy and consent.** Keep credentials, private files, and other people's personal information out of public channels. Ask before recording or reposting someone's contributions.
+4. **Credit creators and honor agreements.** Share work you have permission to share. Credit collaborators and sources, follow licenses, and respect the terms you agreed to.
+5. **Use AI responsibly.** Disclose meaningful AI assistance when sharing technical or creative work. Check its claims and outputs, and address risks such as bias, privacy problems, or unsafe results.
+6. **Keep the space usable.** Skip spam, unsolicited promotion, and mass mentions. If something goes wrong, contact the owner or a moderator with a message link so it can be reviewed privately.
+
+[Rules Screening](https://support.discord.com/hc/en-us/articles/1500000466882-Rules-Screening-FAQ)
+[Discord AutoMod](https://support.discord.com/hc/en-us/articles/4421269296535-AutoMod-FAQ)
+
+### Announce a write-up in Discord
+
+Apply `share: discord` to an R&D article or project. The deploy summary
+previews a mint-accented card with the title, short description, optional
+image, and write-up link. Apply `share: social` separately for Buffer.
+
+Set `DISCORD_WEBHOOK_URL` as a repository **Actions secret**. Leave
+`DISCORD_PUBLISH` unset or false while reviewing previews. Once ready,
+set the **Actions variable** `DISCORD_PUBLISH` to `true` and run **Test and
+deploy** on `main`. The workflow verifies the webhook belongs to Studio's
+`#website-updates` before sending and disables mentions. It records the
+Discord message ID in the same state file as other channels, under
+`discord`.
+
+A rate limit allows a later eligible deploy to retry. For an uncertain
+`pending` result, check Discord before changing the state entry. If a different
+channel is recorded, look there using its channel and message IDs. Create a new
+webhook if the destination changes. Replace the Actions secret after confirming
+where the previous message went.
+If the message exists, keep the entry and mark it accepted. Remove only the
+Discord entry if you verify the request failed. Editing or deleting a
+Discussion may change the website page. Manage its Discord message from
+Discord.
 
 ## Add a project
 

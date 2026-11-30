@@ -8,7 +8,7 @@ import { gzipSync, inflateSync, deflateSync } from "node:zlib";
 import { dirname, join, resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { readSiteText, escapeHtml } from "../tools/render.mjs";
+import { applySiteText, readSiteText, escapeHtml } from "../tools/render.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const site = resolve(repo, process.env.SITE_DIR ?? "_site");
@@ -108,17 +108,25 @@ test("no built page carries anything outside the tag, attribute, and URL allowli
   }
 });
 
-test("inline SVG appears only as the social icons, each hidden and named by its link (ADR 0017)", () => {
+test("inline SVG appears only as one named icon per configured social link (ADR 0017, task 0017)", () => {
+  const { links } = readSiteText(source("site-text.md"));
+  const configured = ["linkedin", "instagram", "x", "github", "discord"]
+    .filter((name) => links[name]).map((name) => escapeHtml(links[name])).sort();
   for (const page of allPages) {
     const text = html(page);
     const lists = text.match(/<ul class="socials"[^>]*>[\s\S]*?<\/ul>/g) ?? [];
-    // Each list has one icon per social link the site sets (at most four).
-    for (const list of lists) assert.ok((list.match(/<svg\b/g) ?? []).length <= 4, `${page}: too many icons in a list`);
+    for (const list of lists) {
+      const hrefs = [...list.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(([, href]) => href).sort();
+      assert.deepEqual(hrefs, configured, `${page}: social icon destinations differ from site-text.md`);
+      assert.equal((list.match(/<svg\b/g) ?? []).length, configured.length, `${page}: expected one icon per configured link`);
+    }
     const icons = lists.join("");
     assert.equal((text.match(/<svg\b/g) ?? []).length, (icons.match(/<svg\b/g) ?? []).length, `${page}: SVG outside the social icons`);
     for (const [link] of icons.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)) {
       assert.match(link, /^<a [^>]*aria-label="[^"]+"/, `${page}: icon link without a name`);
-      assert.match(link, /<svg [^>]*aria-hidden="true"/, `${page}: icon not hidden from screen readers`);
+      const svg = link.match(/<svg\b[^>]*>/g) ?? [];
+      assert.equal(svg.length, 1, `${page}: expected exactly one icon inside the link`);
+      assert.match(svg[0], /aria-hidden="true"/, `${page}: icon not hidden from screen readers`);
     }
   }
 });
@@ -992,6 +1000,22 @@ test("only a successful main deploy can start social publishing and write its st
   assert.doesNotMatch(pages, /contents: write|discussions: write/);
 });
 
+test("the Discord workflow uses the successful Pages handoff and has its own enable switch (task 0017)", () => {
+  const social = source(".github/workflows/social.yml");
+  const handoff = social.match(/^ {6}- uses: actions\/download-artifact@[^\r\n]+[\s\S]*?(?=^ {6}- )/m)?.[0] ?? "";
+  const discord = social.match(/^ {6}- name: Preview or submit Discord announcements\r?\n[\s\S]*?(?=^ {6}- |(?![\s\S]))/m)?.[0] ?? "";
+  assert.match(social, /^ {4}timeout-minutes: 15$/m);
+  assert.match(social, /name: Preview or submit Buffer announcements\s+timeout-minutes: 5/);
+  assert.match(discord, /timeout-minutes: 5/);
+  assert.match(handoff, /id: handoff\s+if: steps\.pages\.outputs\.result == 'success'/);
+  assert.match(discord, /if: \$\{\{ !cancelled\(\) && steps\.handoff\.outcome == 'success' \}\}/);
+  assert.match(discord, /PAGES_DEPLOYED: \$\{\{ steps\.pages\.outputs\.result \}\}/);
+  assert.match(discord, /DISCORD_PUBLISH: \$\{\{ vars\.DISCORD_PUBLISH \}\}/);
+  assert.match(discord, /DISCORD_WEBHOOK_URL: \$\{\{ vars\.DISCORD_PUBLISH == 'true' && secrets\.DISCORD_WEBHOOK_URL \|\| '' \}\}/);
+  assert.match(discord, /node tools\/publish-social\.mjs "\$RUNNER_TEMP\/social\.json" --discord/);
+  assert.doesNotMatch(discord, /BUFFER_API_KEY|SOCIAL_PUBLISH/);
+});
+
 // ---- The CV download (task 0003) ----
 // pdfTeX stores links in Flate-compressed object streams, so a plain-text search finds no /URI.
 // pdfText returns the file as latin1 text followed by every stream that inflates.
@@ -1145,7 +1169,7 @@ test("site text: the file is valid, and the built pages carry it with no markers
   assert.ok(read("emiliano-manalo.vcf").split(/\r?\n/).includes(`EMAIL;TYPE=INTERNET:${links.email}`), "the contact card has the same email");
   // Social links: in every page's header and footer where set, gone everywhere where
   // blank. Pages hold the address HTML-escaped (an "&" in a URL becomes "&amp;").
-  const labels = { linkedin: "LinkedIn", instagram: "Instagram", x: "X", github: "GitHub" };
+  const labels = { linkedin: "LinkedIn", instagram: "Instagram", x: "X", github: "GitHub", discord: "Join Studio on Discord" };
   for (const [name, label] of Object.entries(labels)) {
     for (const page of pages) {
       const icons = (read(page).match(new RegExp(`<a href="([^"]*)" aria-label="${label}">`, "g")) ?? []).length;
@@ -1155,6 +1179,28 @@ test("site text: the file is valid, and the built pages carry it with no markers
       } else {
         assert.equal(icons, 0, `${page}: a blank ${label} link should be removed`);
       }
+    }
+  }
+});
+
+test("a configured Studio invite is a named link in both social rows with scripts removed (task 0017)", () => {
+  const invite = "https://discord.gg/test-studio-invite";
+  const siteText = source("site-text.md").replace(/^Discord:[^\r\n]*/m, `Discord: ${invite}`);
+  const configured = readSiteText(siteText);
+  for (const file of [
+    "index.html", "404.html", "about/index.html", "card/index.html", "guestbook/index.html",
+    "projects/index.html", "rd/index.html", "templates/project.html", "templates/rd-post.html",
+  ]) {
+    const markup = applySiteText(source(file), configured).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
+    const chrome = [...markup.matchAll(/<(header|footer) class="site-(?:header|footer)"[^>]*>[\s\S]*?<\/\1>/g)];
+    assert.deepEqual(chrome.map(([, tag]) => tag), ["header", "footer"], file);
+    for (const [section, tag] of chrome) {
+      const row = section.match(/<ul class="socials"[^>]*>[\s\S]*?<\/ul>/)?.[0] ?? "";
+      const link = row.match(/<li><a href="([^"]+)" aria-label="Join Studio on Discord">(<svg\b[^>]*>.+?<\/svg>)<\/a><\/li>/);
+      assert.ok(link, `${file}: missing Discord icon link in ${tag}`);
+      assert.equal(link[1], invite);
+      assert.match(link[2], /\baria-hidden="true"/);
+      assert.match(link[2], /\bfocusable="false"/);
     }
   }
 });

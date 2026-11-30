@@ -3,6 +3,9 @@ import { domainToASCII } from "node:url";
 import { articleImages, isPost, isProject, plainText, postPath, projectPath } from "./render.mjs";
 
 export const SOCIAL_LABEL = "share: social";
+export const DISCORD_LABEL = "share: discord";
+export const WAIT_FOR_DISCORD = "waiting for Discord rate limit";
+export const DISCORD_DESTINATION_UNVERIFIED = "Could not verify the Studio #website-updates webhook destination";
 export const LINKEDIN_GALLERY_LABEL = "share: linkedin-gallery";
 export const WAIT_FOR_GALLERY = "waiting for LinkedIn gallery setting";
 export const WAIT_FOR_PROJECT_PHOTO = "Waiting for project photo";
@@ -12,13 +15,17 @@ export const COVER = "/assets/img/rd-social.jpg";
 export const coverImage = (site) => ({ url: site + COVER, alt: "R&D on Emiliano Panday Manalo IV's website" });
 export const socialKind = (discussion) => isProject(discussion) ? "project" : isPost(discussion) ? "rd" : null;
 export const socialPath = (post) => post.kind === "project" ? projectPath(post) : postPath(post);
-export const wantsSocial = (discussion) =>
-  !!socialKind(discussion) && discussion.labels?.nodes?.some(({ name }) => name === SOCIAL_LABEL);
+const hasSharingLabel = (discussion, label) =>
+  !!socialKind(discussion) && discussion.labels?.nodes?.some(({ name }) => name === label);
+export const wantsSocial = (discussion) => hasSharingLabel(discussion, SOCIAL_LABEL);
+export const wantsDiscord = (discussion) => hasSharingLabel(discussion, DISCORD_LABEL);
 export const wantsLinkedInGallery = (discussion) =>
   discussion.labels?.nodes?.some(({ name }) => name === LINKEDIN_GALLERY_LABEL) === true;
 
 export function socialCandidate(post, article, media, site) {
-  if (!wantsSocial(post)) return null;
+  const buffer = wantsSocial(post);
+  const discord = wantsDiscord(post);
+  if (!buffer && !discord) return null;
   // The localized article body contains only the author's images and their original alt text.
   const linkedinGallery = wantsLinkedInGallery(post);
   const selected = { linkedin: [], x: [], instagram: [] };
@@ -52,6 +59,8 @@ export function socialCandidate(post, article, media, site) {
     ...(Object.keys(images).length && { images }),
     ...(Object.keys(galleries).length && { galleries }),
     ...(linkedinGallery && { linkedinGallery }),
+    ...(discord && { discord: true }),
+    ...(!buffer && { buffer: false }),
   };
 }
 
@@ -145,19 +154,22 @@ export function announcements(post) {
 }
 
 // External effects are supplied by the Actions runner or replaced by mocks in tests.
-export async function runSocial({ posts, enabled, eligible, loadState, prepare, send, channelIds, report }) {
+export async function runSocial({
+  posts, enabled, eligible, loadState, prepare, send, channelIds, report,
+  channels = CHANNELS, messagesFor = announcements,
+}) {
   let complete = true;
 
   for (const post of posts) {
-    const messages = announcements(post);
+    const messages = messagesFor(post);
     if (!enabled) {
-      for (const channel of CHANNELS) report(post, channel, "preview", messages[channel]);
+      for (const channel of channels) report(post, channel, "preview", messages[channel]);
       continue;
     }
 
     const state = await loadState(post.number);
-    if (CHANNELS.every((channel) => state.entries[channel]?.status === "accepted")) continue;
-    for (const channel of CHANNELS) {
+    if (channels.every((channel) => state.entries[channel]?.status === "accepted")) continue;
+    for (const channel of channels) {
       const previous = state.entries[channel];
       if (previous && previous.status !== "not_sent") {
         if (previous.status !== "accepted") {
@@ -196,7 +208,7 @@ export async function runSocial({ posts, enabled, eligible, loadState, prepare, 
         complete = false;
         continue;
       }
-      // Persist the claim before Buffer can accept anything. A crash or timeout leaves it for review.
+      // Persist the claim before the destination can accept anything. A crash or timeout leaves it for review.
       await state.save(channel, { ...attempt, status: "pending" });
       const recheck = () => eligible(post, channel).catch(() => "eligibility check failed");
       const eligibility = await recheck();
@@ -218,10 +230,10 @@ export async function runSocial({ posts, enabled, eligible, loadState, prepare, 
           complete = false;
           continue;
         }
-        if (["waiting for live page", "eligibility check failed"].includes(result.reason)) complete = false;
+        if (["waiting for live page", "eligibility check failed", WAIT_FOR_DISCORD, DISCORD_DESTINATION_UNVERIFIED].includes(result.reason)) complete = false;
         break;
       }
-      report(post, channel, result.status);
+      report(post, channel, result.status === "pending" ? result.reason : result.status);
       if (result.status !== "accepted") complete = false;
     }
   }
