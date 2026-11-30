@@ -285,9 +285,13 @@ Remove the variable to return shared articles to mention-free webhook delivery.
 
 **Studio job feeds** runs daily around 16:23 UTC. You can also run it manually
 on `main`. By default the log shows up to five matches for each channel from
-Riot Games, Naughty Dog, and Sony Interactive Entertainment. It prioritizes
-internships, junior roles, and new-grad openings in Los Angeles, Orange County,
-or explicitly U.S.-remote positions.
+Riot Games, Naughty Dog, Sony Interactive Entertainment, Scopely, Crystal
+Dynamics, and Absurd Ventures. It prioritizes internships, junior roles, and
+new-grad openings in Los Angeles, Orange County, or explicitly U.S.-remote
+positions. Technical game design and game VFX go to the technical art feed.
+Pipeline engineering and data science go to the software feed. The filter uses
+the location field on each board. A listing marked only "United States" can be
+omitted even if its full description mentions remote or local work.
 
 When you are ready to publish, create one incoming webhook in each channel.
 Save the URLs as repository Actions secrets `STUDIO_JOBS_SOFTWARE_WEBHOOK_URL`
@@ -296,6 +300,8 @@ for `#software-jobs` and `STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL` for
 and run **Studio job feeds** on `main`. The first successful read of each employer
 board records its existing listings. Later runs post at most one digest per
 channel per UTC day and suppress all mentions. Remove the variable to return to preview.
+
+To publish the one-time digest of jobs already open, choose **Actions → Studio job feeds → Run workflow**, select `main`, and check **Send the one-time digest of currently open jobs**. All six boards must load before it can publish. Each channel can receive this edition once, with up to five jobs and the same daily limit as the regular digest. If a channel already used its daily slot, run it again on the next UTC day. A channel that received the one-time edition will skip it. Leave the option unchecked for a normal run.
 
 The workflow keeps `studio-jobs.json` on `social-publishing-state`. Pause
 publishing before editing a pending claim. The affected feed stays paused while

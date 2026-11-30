@@ -9,7 +9,11 @@ const guildId = "1576818387529637888";
 const riot = "riotgames";
 const naughtyDog = "naughtydog";
 const sony = "sonyinteractiveentertainmentglobal";
-const boards = [riot, naughtyDog, sony];
+const scopely = "scopely";
+const crystalDynamics = "crystaldynamics";
+const absurdVentures = "absurdventures";
+const boards = [riot, naughtyDog, sony, scopely, crystalDynamics, absurdVentures];
+const boardReads = boards.map((board) => `board:${board}`);
 const githubToken = "fake-studio-jobs-github-token";
 const software = {
   id: "111111111111111111",
@@ -27,12 +31,31 @@ const liveEnv = {
   GITHUB_ACTIONS: "true",
   GITHUB_REPOSITORY: repo,
   GITHUB_REF: "refs/heads/main",
+  GITHUB_EVENT_NAME: "schedule",
   GITHUB_TOKEN: githubToken,
   STUDIO_JOBS_PUBLISH: "true",
   STUDIO_JOBS_SOFTWARE_WEBHOOK_URL: webhook(software),
   STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL: webhook(technicalArt),
 };
+const currentEnv = {
+  ...liveEnv,
+  GITHUB_EVENT_NAME: "workflow_dispatch",
+  STUDIO_JOBS_CURRENT_OPENINGS: "true",
+};
 const messageId = "333333333333333333";
+const seededState = {
+  version: 1,
+  baselines: Object.fromEntries(boards.map((board) => [board, []])),
+  deliveries: [],
+};
+const legacyState = {
+  version: 1,
+  baselines: { [riot]: [2], [naughtyDog]: [], [sony]: [] },
+  deliveries: [{
+    feed: "software", keys: [riot + ":1"], channelId: software.channelId,
+    claimedAt: "2026-11-28T16:23:00.000Z", status: "sent", messageId, deliveredAt: "2026-11-28T16:23:01.000Z",
+  }],
+};
 const confirmed = ({ channelId }, date = new Date("2026-11-29T16:23:00Z")) =>
   Response.json({ id: messageId, channel_id: channelId, timestamp: date.toISOString() });
 const snapshot = (jobs) => ({ jobs, meta: { total: jobs.length } });
@@ -46,9 +69,11 @@ function job(board, id, title, location = "Los Angeles, CA") {
   };
 }
 
-function publisher(t, { listings = {}, seeded = false, metadata = {}, submit = confirmed, conflictAt } = {}) {
-  let state = seeded ? { version: 1, baselines: { [riot]: [], [naughtyDog]: [], [sony]: [] }, deliveries: [] } : null;
-  let revision = Number(seeded);
+function publisher(t, {
+  listings = {}, seeded = false, initialState = seeded ? seededState : null, metadata = {}, submit = confirmed, conflictAt,
+} = {}) {
+  let state = structuredClone(initialState);
+  let revision = Number(state !== null);
   let date = new Date("2026-11-29T16:23:00Z");
   const sha = () => revision.toString(16).padStart(40, "0");
   const requests = [];
@@ -149,7 +174,7 @@ test("preview reads only the curated boards and ranks relevant local and U.S.-re
   // Credentials alone do not opt into delivery.
   const { STUDIO_JOBS_PUBLISH: _publish, ...previewEnv } = liveEnv;
   assert.equal(await mock.run(previewEnv), true);
-  assert.deepEqual(mock.requests, boards.map((board) => `board:${board}`));
+  assert.deepEqual(mock.requests, boardReads);
   assert.deepEqual(mock.reports, [
     "Preview · New Studio openings · #software-jobs\n" +
       "• Riot Games — Software Engineer Intern — Remote (United States)\n<https://job-boards.greenhouse.io/riotgames/jobs/3>\n" +
@@ -166,7 +191,7 @@ test("preview reads only the curated boards and ranks relevant local and U.S.-re
 test("preview reports empty boards without accessing state or Discord (task 0020)", async (t) => {
   const mock = publisher(t);
   assert.equal(await mock.run({ STUDIO_JOBS_PUBLISH: "false" }), true);
-  assert.deepEqual(mock.requests, boards.map((board) => `board:${board}`));
+  assert.deepEqual(mock.requests, boardReads);
   assert.deepEqual(mock.reports, [
     "Preview · #software-jobs: no matching jobs",
     "Preview · #technical-art-jobs: no matching jobs",
@@ -190,13 +215,19 @@ test("a live run with no complete boards leaves state and Discord untouched (tas
     [riot]: new Response(githubToken, { status: 503 }),
     [naughtyDog]: new Response("invalid JSON"),
     [sony]: { jobs: [], meta: { total: 1 } },
+    [scopely]: new Response(null, { status: 429 }),
+    [crystalDynamics]: new Response(null, { status: 503 }),
+    [absurdVentures]: new Response(null, { status: 503 }),
   } });
   assert.equal(await mock.run(), false);
-  assert.deepEqual(mock.requests, boards.map((board) => `board:${board}`));
+  assert.deepEqual(mock.requests, boardReads);
   assert.deepEqual(mock.reports, [
     "Riot Games: Read Greenhouse board returned HTTP 503",
     "Naughty Dog: Read Greenhouse board returned invalid JSON",
     "Sony Interactive Entertainment: incomplete Greenhouse response",
+    "Scopely: Read Greenhouse board returned HTTP 429",
+    "Crystal Dynamics: Read Greenhouse board returned HTTP 503",
+    "Absurd Ventures: Read Greenhouse board returned HTTP 503",
   ]);
 });
 
@@ -209,10 +240,14 @@ test("first live run seeds complete boards, including empty ones, and seeds reco
   };
   const mock = publisher(t, { listings });
   assert.equal(await mock.run(), false);
-  assert.deepEqual(mock.state, { version: 1, baselines: { [riot]: [1, 2], [sony]: [] }, deliveries: [] });
+  assert.deepEqual(mock.state, {
+    version: 1,
+    baselines: { [riot]: [1, 2], [sony]: [], [scopely]: [], [crystalDynamics]: [], [absurdVentures]: [] },
+    deliveries: [],
+  });
   assert.equal(mock.writes.length, 1);
   assert.equal(mock.writes[0].sha, undefined);
-  assert.deepEqual(mock.requests.slice(3), ["state:GET", "state:PUT"]);
+  assert.deepEqual(mock.requests.slice(boardReads.length), ["state:GET", "state:PUT"]);
   assert.match(mock.reports.join("\n"), /Naughty Dog: incomplete Greenhouse response/);
 
   listings[riot] = snapshot([existing, { ...reclassified, title: "Associate Software Engineer" }]);
@@ -220,11 +255,13 @@ test("first live run seeds complete boards, including empty ones, and seeds reco
   listings[sony] = snapshot([job(sony, 1, "New Grad Software Engineer", "Anaheim, CA")]);
   const requestCount = mock.requests.length;
   assert.equal(await mock.run(), true);
-  assert.deepEqual(mock.state.baselines, { [riot]: [1, 2], [sony]: [], [naughtyDog]: [1] });
+  assert.deepEqual(mock.state.baselines, {
+    [riot]: [1, 2], [sony]: [], [scopely]: [], [crystalDynamics]: [], [absurdVentures]: [], [naughtyDog]: [1],
+  });
   assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software"]);
   assert.deepEqual(mock.state.deliveries.map(({ keys }) => keys), [[`${sony}:1`]]);
   assert.deepEqual(mock.requests.slice(requestCount), [
-    ...boards.map((board) => `board:${board}`),
+    ...boardReads,
     "state:GET", "state:PUT", "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT",
   ]);
 });
@@ -241,7 +278,7 @@ test("live runs send one bounded digest per channel with mentions disabled and s
   };
   const mock = publisher(t, { listings, seeded: true });
   assert.equal(await mock.run(), true);
-  assert.deepEqual(mock.requests.slice(3), [
+  assert.deepEqual(mock.requests.slice(boardReads.length), [
     "state:GET", "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT",
     "verify:technicalArt", "state:PUT", "verify:technicalArt", "post:technicalArt", "state:PUT",
   ]);
@@ -261,7 +298,7 @@ test("live runs send one bounded digest per channel with mentions disabled and s
 
   // A title change keeps the same identity, and the job left out of the first digest stays eligible.
   listings[riot].jobs[0] = { ...junior, title: "Gameplay Engineer Intern" };
-  assert.equal(await mock.run(), true);
+  assert.equal(await mock.run({ ...liveEnv, GITHUB_EVENT_NAME: "workflow_dispatch" }), true);
   assert.equal(mock.posts.length, 2, "manual rerun cannot send a second digest that day");
   mock.nextDay();
   assert.equal(await mock.run(), true);
@@ -269,7 +306,7 @@ test("live runs send one bounded digest per channel with mentions disabled and s
   assert.deepEqual(mock.state.deliveries.at(-1).keys, [`${riot}:2`]);
   const requestCount = mock.requests.length;
   assert.equal(await mock.run(), true);
-  assert.deepEqual(mock.requests.slice(requestCount), [...boards.map((board) => `board:${board}`), "state:GET"]);
+  assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "state:GET"]);
 });
 
 test("one daily digest uses the UTC date Discord delivered it (task 0020)", async (t) => {
@@ -321,7 +358,7 @@ test("a webhook in the wrong guild or channel cannot claim or send jobs (task 00
         metadata: { software: metadata },
       });
       assert.equal(await mock.run({ ...liveEnv, ...overrides }), false);
-      assert.deepEqual(mock.requests.slice(3), ["state:GET", "verify:software"]);
+      assert.deepEqual(mock.requests.slice(boardReads.length), ["state:GET", "verify:software"]);
       assert.deepEqual(mock.state.deliveries, []);
       assert.match(mock.reports.join("\n"), /software-jobs: .*does not match the configured Studio destination/);
     });
@@ -336,7 +373,7 @@ test("a webhook move after the claim releases the unsent digest (task 0020)", as
     metadata: { software: () => ({ channel_id: ++checks === 1 ? software.channelId : technicalArt.channelId }) },
   });
   assert.equal(await mock.run(), false);
-  assert.deepEqual(mock.requests.slice(3), ["state:GET", "verify:software", "state:PUT", "verify:software", "state:PUT"]);
+  assert.deepEqual(mock.requests.slice(boardReads.length), ["state:GET", "verify:software", "state:PUT", "verify:software", "state:PUT"]);
   assert.deepEqual(mock.state.deliveries, []);
   assert.deepEqual(mock.posts, []);
 });
@@ -355,7 +392,7 @@ test("an unconfirmed Discord submission stays pending and never replays the clai
       const expected = ["state:GET", "verify:software", "state:PUT", "verify:software", "post:software"];
       const moved = description === "response came from a different channel";
       if (moved) expected.push("state:PUT");
-      assert.deepEqual(mock.requests.slice(3), expected);
+      assert.deepEqual(mock.requests.slice(boardReads.length), expected);
       assert.equal(mock.state.deliveries.length, 1);
       const [claim] = mock.state.deliveries;
       assert.deepEqual(claim.keys, [`${riot}:1`]);
@@ -369,7 +406,7 @@ test("an unconfirmed Discord submission stays pending and never replays the clai
       const requestCount = mock.requests.length;
       mock.nextDay();
       await mock.run();
-      assert.deepEqual(mock.requests.slice(requestCount), [...boards.map((board) => `board:${board}`), "state:GET"]);
+      assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "state:GET"]);
       assert.deepEqual(mock.state.deliveries, [claim]);
       assert.match(mock.reports.join("\n"), /pending digest\(s\) require manual reconciliation/);
     });
@@ -386,10 +423,10 @@ test("a state SHA conflict blocks an unclaimed send and preserves a claim if con
       assert.equal(mock.writes.length, conflictAt);
       assert.equal(mock.writes[0].sha, "1".padStart(40, "0"));
       if (conflictAt === 1) {
-        assert.deepEqual(mock.requests.slice(3), ["state:GET", "verify:software", "state:PUT"]);
+        assert.deepEqual(mock.requests.slice(boardReads.length), ["state:GET", "verify:software", "state:PUT"]);
         assert.deepEqual(mock.state.deliveries, []);
       } else {
-        assert.deepEqual(mock.requests.slice(3), ["state:GET", "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT"]);
+        assert.deepEqual(mock.requests.slice(boardReads.length), ["state:GET", "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT"]);
         assert.equal(mock.writes[1].sha, "2".padStart(40, "0"));
         assert.equal(mock.state.deliveries[0].status, "pending");
         await mock.run();
@@ -398,4 +435,186 @@ test("a state SHA conflict blocks an unclaimed send and preserves a claim if con
       }
     });
   }
+});
+
+test("current-openings preview ranks expanded roles and shows only verified application links from approved locations (task 0023)", async (t) => {
+  const mock = publisher(t, { listings: {
+    [scopely]: snapshot([
+      { ...job(scopely, 1, "Senior Data Scientist", "US - Culver City, CA"),
+        absolute_url: "https://job-boards.greenhouse.io/scopely/jobs/1?gh_jid=1" },
+      job(scopely, 2, "Data Science Intern", "US - Irvine, CA"),
+      job(scopely, 3, "Pipeline Tools Engineer", "US - San Francisco, CA"),
+      job(scopely, 4, "Junior Data Scientist", "Remote/Flexible"),
+      job(scopely, 5, "Junior Data Scientist", "Remote/Flexible - Canada"),
+      { ...job(scopely, 6, "Data Science Intern", "US - Culver City, CA"),
+        absolute_url: "https://job-boards.greenhouse.io/scopely/jobs/6?gh_jid=7" },
+      { ...job(scopely, 7, "Data Science Intern", "US - Culver City, CA"),
+        absolute_url: "https://job-boards.greenhouse.io/absurdventures/jobs/7?gh_jid=7" },
+      job(scopely, 8, "Junior Technical Game Designer", "US - United States"),
+    ]),
+    [crystalDynamics]: snapshot([
+      { ...job(crystalDynamics, 1, "Associate Pipeline Tools Engineer", "Remote/Flexible - United States"),
+        absolute_url: "https://boards.greenhouse.io/crystaldynamics/jobs/1?gh_jid=1" },
+      job(crystalDynamics, 2, "Game Designer, Technical", "Remote/Flexible - US"),
+      job(crystalDynamics, 3, "Technical Game Designer", "Santa Monica"),
+      job(crystalDynamics, 4, "Data Scientist Manager", "Remote/Flexible - United States"),
+      job(crystalDynamics, 5, "Technical Game Designer", "US - Culver City, CA"),
+    ]),
+    [absurdVentures]: snapshot([
+      job(absurdVentures, 1, "Senior VFX Artist", "Santa Monica"),
+      job(absurdVentures, 2, "VFX Intern", "Santa Monica"),
+      job(absurdVentures, 3, "Junior Technical Game Designer", "Santa Monica"),
+      job(absurdVentures, 4, "Game Designer", "Santa Monica"),
+      job(absurdVentures, 5, "VFX Artist - Animated Series", "Santa Monica"),
+      job(absurdVentures, 6, "Visual Effects Artist - Feature Film", "Santa Monica"),
+    ]),
+  } });
+
+  assert.equal(await mock.run({ STUDIO_JOBS_CURRENT_OPENINGS: "true" }), true);
+  assert.deepEqual(mock.requests, boardReads);
+  assert.deepEqual(mock.writes, []);
+  assert.deepEqual(mock.posts, []);
+  assert.deepEqual(mock.reports, [
+    "Preview · Currently open in Studio · #software-jobs\n" +
+      "• Scopely — Data Science Intern — US - Irvine, CA\n<https://job-boards.greenhouse.io/scopely/jobs/2>\n" +
+      "• Crystal Dynamics — Associate Pipeline Tools Engineer — Remote/Flexible - United States\n" +
+      "<https://boards.greenhouse.io/crystaldynamics/jobs/1>\n" +
+      "• Scopely — Senior Data Scientist — US - Culver City, CA\n<https://job-boards.greenhouse.io/scopely/jobs/1>",
+    "Preview · Currently open in Studio · #technical-art-jobs\n" +
+      "• Absurd Ventures — VFX Intern — Santa Monica\n<https://job-boards.greenhouse.io/absurdventures/jobs/2>\n" +
+      "• Absurd Ventures — Junior Technical Game Designer — Santa Monica\n<https://job-boards.greenhouse.io/absurdventures/jobs/3>\n" +
+      "• Crystal Dynamics — Game Designer, Technical — Remote/Flexible - US\n<https://job-boards.greenhouse.io/crystaldynamics/jobs/2>\n" +
+      "• Absurd Ventures — Senior VFX Artist — Santa Monica\n<https://job-boards.greenhouse.io/absurdventures/jobs/1>",
+  ]);
+});
+
+test("only a manual workflow dispatch can publish current openings (task 0023)", async (t) => {
+  const mock = publisher(t);
+  for (const event of ["schedule", "push", undefined]) {
+    await assert.rejects(mock.run({ ...currentEnv, GITHUB_EVENT_NAME: event }), /requires a manually dispatched workflow/);
+  }
+  assert.deepEqual(mock.requests, []);
+});
+
+test("current openings wait for all boards before touching state and include the recovered board on retry (task 0023)", async (t) => {
+  const listings = {
+    [scopely]: snapshot([job(scopely, 1, "Data Science Intern", "US - Culver City, CA")]),
+    [absurdVentures]: new Response(null, { status: 503 }),
+  };
+  const mock = publisher(t, { listings, initialState: legacyState });
+
+  assert.equal(await mock.run(currentEnv), false);
+  assert.deepEqual(mock.requests, boardReads);
+  assert.deepEqual(mock.state, legacyState);
+  assert.match(mock.reports.join("\n"), /Absurd Ventures: Read Greenhouse board returned HTTP 503/);
+  assert.match(mock.reports.join("\n"), /current-openings edition requires a complete snapshot/);
+
+  listings[absurdVentures] = snapshot([job(absurdVentures, 1, "VFX Intern", "Santa Monica")]);
+  assert.equal(await mock.run(currentEnv), true);
+  assert.deepEqual(mock.state.baselines, {
+    ...legacyState.baselines, [scopely]: [1], [crystalDynamics]: [], [absurdVentures]: [1],
+  });
+  assert.deepEqual(mock.state.deliveries.slice(0, 1), legacyState.deliveries);
+  assert.deepEqual(mock.posts.map(({ feed, payload, claims }) => {
+    const { keys, status, edition } = claims.at(-1);
+    assert.match(payload.content, /^Currently open in Studio/);
+    return { feed, keys, status, edition };
+  }), [
+    { feed: "software", keys: [scopely + ":1"], status: "pending", edition: "current-openings" },
+    { feed: "technicalArt", keys: [absurdVentures + ":1"], status: "pending", edition: "current-openings" },
+  ]);
+  assert.ok(mock.state.deliveries.every(({ status }) => status === "sent"));
+});
+
+test("scheduled and current digests share old receipts and daily limits while each channel gets its own kickoff (task 0023)", async (t) => {
+  const softwareListings = [
+    { ...job(riot, 11, "Associate Software Engineer"), internal_job_id: 1 },
+    job(riot, 2, "Software Engineer"),
+    job(riot, 3, "Gameplay Engineer"),
+  ];
+  const artListings = [
+    job(scopely, 1, "Senior VFX Artist"),
+    ...[2, 3, 4, 5, 6, 7].map((id) => job(scopely, id, "VFX Intern")),
+  ];
+  const listings = {
+    [riot]: snapshot(softwareListings.slice()),
+    [scopely]: snapshot(artListings.slice(0, 6)),
+  };
+  const mock = publisher(t, { listings, initialState: legacyState });
+
+  assert.equal(await mock.run(), true);
+  assert.deepEqual(mock.state.baselines, {
+    ...legacyState.baselines, [scopely]: [1, 2, 3, 4, 5, 6], [crystalDynamics]: [], [absurdVentures]: [],
+  });
+  assert.deepEqual(mock.state.deliveries.slice(0, 1), legacyState.deliveries);
+  assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software"]);
+
+  assert.equal(await mock.run(currentEnv), true);
+  assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software", "technicalArt"]);
+  assert.ok(mock.reports.includes("#software-jobs: daily digest already sent"));
+  assert.equal(mock.posts[1].payload.content.match(/^• /gm).length, 5);
+  assert.ok(mock.posts[1].payload.content.length <= 2000);
+
+  const fourth = job(riot, 4, "Data Science Intern");
+  listings[riot] = snapshot([...softwareListings, fourth]);
+  listings[scopely] = snapshot(artListings);
+  assert.equal(await mock.run(), true);
+  assert.equal(mock.posts.length, 2);
+  assert.ok(mock.reports.includes("#technical-art-jobs: daily digest already sent"));
+
+  mock.nextDay();
+  assert.equal(await mock.run(currentEnv), true);
+  assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software", "technicalArt", "software"]);
+  assert.ok(mock.reports.includes("#technical-art-jobs: current-openings digest already sent"));
+
+  const fifth = job(riot, 5, "Gameplay Engineer");
+  const repostedFourth = { ...job(riot, 14, fourth.title), internal_job_id: fourth.internal_job_id };
+  listings[riot] = snapshot([...softwareListings, repostedFourth, fifth]);
+  assert.equal(await mock.run(), true);
+  assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software", "technicalArt", "software", "technicalArt"]);
+
+  mock.nextDay();
+  assert.equal(await mock.run(), true);
+  assert.deepEqual(mock.state.deliveries.slice(1).map(({ feed, keys, edition, status }) => ({ feed, keys, edition, status })), [
+    { feed: "software", keys: [riot + ":3"], edition: undefined, status: "sent" },
+    { feed: "technicalArt", keys: [2, 3, 4, 5, 6].map((id) => scopely + ":" + id), edition: "current-openings", status: "sent" },
+    { feed: "software", keys: [riot + ":4", riot + ":2"], edition: "current-openings", status: "sent" },
+    { feed: "technicalArt", keys: [scopely + ":7"], edition: undefined, status: "sent" },
+    { feed: "software", keys: [riot + ":5"], edition: undefined, status: "sent" },
+  ]);
+  const requestCount = mock.requests.length;
+  assert.equal(await mock.run(currentEnv), true);
+  assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "state:GET"]);
+});
+
+test("an unconfirmed kickoff pauses only its channel across days and modes (task 0023)", async (t) => {
+  const listings = {
+    [riot]: snapshot([job(riot, 1, "Software Engineer")]),
+    [absurdVentures]: snapshot([job(absurdVentures, 1, "VFX Intern", "Santa Monica")]),
+  };
+  const mock = publisher(t, {
+    listings,
+    seeded: true,
+    submit: (destination, date) => destination === software
+      ? new Response(null, { status: 502 }) : confirmed(destination, date),
+  });
+
+  assert.equal(await mock.run(currentEnv), false);
+  assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software", "technicalArt"]);
+  const [pending, sent] = mock.state.deliveries;
+  assert.equal(pending.status, "pending");
+  assert.equal(pending.edition, "current-openings");
+  assert.equal(sent.status, "sent");
+  assert.equal(sent.edition, "current-openings");
+
+  mock.nextDay();
+  listings[riot] = snapshot([...listings[riot].jobs, job(riot, 2, "Data Scientist")]);
+  listings[absurdVentures] = snapshot([...listings[absurdVentures].jobs, job(absurdVentures, 2, "VFX Artist", "Santa Monica")]);
+  const requestCount = mock.requests.length;
+  assert.equal(await mock.run(currentEnv), false);
+  assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "state:GET"]);
+  assert.equal(await mock.run(), false);
+  assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software", "technicalArt", "technicalArt"]);
+  assert.deepEqual(mock.state.deliveries.slice(0, 2), [pending, sent]);
+  assert.deepEqual(mock.state.deliveries[2].keys, [absurdVentures + ":2"]);
 });

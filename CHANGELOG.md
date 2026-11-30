@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-30 (round 43) · Broaden Studio job digests (task 0023, ADR 0022)
+
+**Asked.** "Why is there no matching jobs? Is there a way to broaden job postings?"
+
+**Changed.** Added Scopely, Crystal Dynamics and Absurd Ventures to the curated boards. The software feed includes pipeline tools and data science, and the technical art feed includes technical game design and VFX. Added a manual one-time edition for currently open jobs with the existing daily cap and delivery ledger.
+
+**Changed after the review.** Excluded explicit film and television VFX titles, kept overlapping dispatches queued, and documented how generic location labels affect coverage.
+
+**Checked.** Mocked tests cover role and location matching, official URLs, incomplete boards, legacy state, the daily cap, per-channel replay protection and uncertain delivery. Offline ran 326 tests (323 passed, two skipped, one todo), fixture ran 351 (350 passed, one todo), and live ran 346 (343 passed, two skipped, one todo). JavaScript totaled 19,671 bytes gzipped and the largest page about 142 KB. A read-only board preview returned five listings for each channel. No Discord messages were sent.
+
 ## 2026-11-29 (round 42) · Opt into Studio notifications (task 0019, ADR 0021)
 
 **Asked.** "Can we also make it so that certain roles are pinged when there is a “share: social” can you also add a few bots that search for computer science, technical art, or similar jobs for my area of industry?"

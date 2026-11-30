@@ -4,11 +4,16 @@ on:
   schedule:
     - cron: '23 16 * * *'
   workflow_dispatch:
+    inputs:
+      current_openings:
+        description: "Send the one-time digest of currently open jobs"
+        type: boolean
+        default: false
 
 # One run at a time, with the state file SHA also checked before each write (ADR 0022).
 concurrency:
   group: studio-job-feeds
-  cancel-in-progress: false
+  queue: max
 
 permissions: {}
 
@@ -27,6 +32,8 @@ jobs:
         with:
           node-version: 24
       - run: node tools/studio-jobs.mjs
+        env:
+          STUDIO_JOBS_CURRENT_OPENINGS: ${{ inputs.current_openings }}
 
   publish:
     if: github.repository == 'EmilianoManaloIV/EmilianoManaloIV.github.io' && github.ref == 'refs/heads/main' && vars.STUDIO_JOBS_PUBLISH == 'true'
@@ -43,6 +50,7 @@ jobs:
           node-version: 24
       - name: Publish Studio job digests
         env:
+          STUDIO_JOBS_CURRENT_OPENINGS: ${{ inputs.current_openings }}
           STUDIO_JOBS_PUBLISH: ${{ vars.STUDIO_JOBS_PUBLISH }}
           STUDIO_JOBS_SOFTWARE_WEBHOOK_URL: ${{ vars.STUDIO_JOBS_PUBLISH == 'true' && secrets.STUDIO_JOBS_SOFTWARE_WEBHOOK_URL || '' }}
           STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL: ${{ vars.STUDIO_JOBS_PUBLISH == 'true' && secrets.STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL || '' }}

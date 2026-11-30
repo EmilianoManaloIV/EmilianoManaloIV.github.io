@@ -51,7 +51,8 @@ it so. These were back-filled from `CLAUDE.md` and ADRs 0001 to 0017 when the pr
 
 - **R-17** Studio can show new software and technical art jobs from curated official employer boards
   for Los Angeles, Orange County, and explicitly U.S.-remote roles. A daily preview or digest puts
-  early-career opportunities first (task 0020, ADR 0022).
+  early-career opportunities first. The owner can request one digest of current openings per channel
+  within the same daily limit (tasks 0020 and 0023, ADR 0022).
 
 ## Qualities
 - **Q-01** Zero dependencies: no npm packages, frameworks, CDNs, or external stylesheet, script or font
