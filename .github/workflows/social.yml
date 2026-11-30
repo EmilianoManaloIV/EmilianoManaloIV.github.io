@@ -73,6 +73,8 @@ jobs:
         env:
           PAGES_DEPLOYED: ${{ steps.pages.outputs.result }}
           DISCORD_PUBLISH: ${{ vars.DISCORD_PUBLISH }}
+          DISCORD_PING_ROLES: ${{ vars.DISCORD_PING_ROLES }}
+          DISCORD_BOT_TOKEN: ${{ vars.DISCORD_PUBLISH == 'true' && vars.DISCORD_PING_ROLES != '' && secrets.DISCORD_BOT_TOKEN || '' }}
           DISCORD_WEBHOOK_URL: ${{ vars.DISCORD_PUBLISH == 'true' && secrets.DISCORD_WEBHOOK_URL || '' }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/publish-social.mjs "$RUNNER_TEMP/social.json" --discord

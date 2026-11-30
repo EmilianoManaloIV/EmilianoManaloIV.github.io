@@ -46,6 +46,8 @@ it so. These were back-filled from `CLAUDE.md` and ADRs 0001 to 0017 when the pr
 
 - **R-16** Visitors can join Studio from an optional Discord icon. The owner can opt an R&D post or project
   into a Discord-only announcement by using `share: discord` by itself (tasks 0017 and 0018, ADR 0021).
+  With role notifications configured, a shared R&D post or project can notify its own opt-in role
+  on the first confirmed Discord delivery (task 0019, ADR 0021).
 
 ## Qualities
 - **Q-01** Zero dependencies: no npm packages, frameworks, CDNs, or external stylesheet, script or font

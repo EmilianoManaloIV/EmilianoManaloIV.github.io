@@ -54,3 +54,15 @@ Use `share: social` as the shared opt-in for all enabled destinations. Keep
 `share: discord` available as a Discord-only opt-in. Retain the independently
 controlled publish switches, and keep delivery state keyed by Discussion number
 and channel so a label change cannot repeat a confirmed announcement.
+
+## Amendment (2026-11-29, task 0019)
+
+Studio members can opt into R&D Updates, Project Updates, or both. An Amodeus
+bot uses Discord REST to mention the one role for the article category when
+`share: social` is present. Both roles have zero permissions and remain
+non-mentionable. Give the bot permission to mention roles only in
+`#website-updates`. The payload allowlists one role and the publisher confirms
+Discord returned it. Discord-only announcements and unconfigured deployments
+keep using the incoming webhook. Both senders share the same delivery state.
+[Discord permissions](https://docs.discord.com/developers/topics/permissions)
+[Discord allowed mentions](https://docs.discord.com/developers/resources/message#allowed-mentions-object)

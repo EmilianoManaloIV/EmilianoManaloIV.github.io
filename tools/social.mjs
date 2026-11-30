@@ -5,6 +5,7 @@ import { articleImages, isPost, isProject, plainText, postPath, projectPath } fr
 export const SOCIAL_LABEL = "share: social";
 export const DISCORD_LABEL = "share: discord";
 export const WAIT_FOR_DISCORD = "waiting for Discord rate limit";
+export const DISCORD_BOT_UNVERIFIED = "Could not verify the Amodeus bot, subscription role or #website-updates permissions";
 export const DISCORD_DESTINATION_UNVERIFIED = "Could not verify the Studio #website-updates webhook destination";
 export const LINKEDIN_GALLERY_LABEL = "share: linkedin-gallery";
 export const WAIT_FOR_GALLERY = "waiting for LinkedIn gallery setting";
@@ -229,7 +230,7 @@ export async function runSocial({
           complete = false;
           continue;
         }
-        if (["waiting for live page", "eligibility check failed", WAIT_FOR_DISCORD, DISCORD_DESTINATION_UNVERIFIED].includes(result.reason)) complete = false;
+        if (["waiting for live page", "eligibility check failed", WAIT_FOR_DISCORD, DISCORD_DESTINATION_UNVERIFIED, DISCORD_BOT_UNVERIFIED].includes(result.reason)) complete = false;
         break;
       }
       report(post, channel, result.status === "pending" ? result.reason : result.status);
