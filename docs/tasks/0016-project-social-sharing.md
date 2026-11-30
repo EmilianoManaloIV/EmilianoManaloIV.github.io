@@ -4,7 +4,7 @@
 - **Requirements:** R-03, Q-01, Q-07
 - **Decisions:** ADR 0020
 - **Model:** main session
-- **PR:** [Project social sharing](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pulls?q=is%3Apr+head%3Atask%2F0016-project-social-sharing)
+- **PR:** [#49](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/49)
 
 ## Goal
 The owner can opt a Projects discussion into the existing publishing workflow
