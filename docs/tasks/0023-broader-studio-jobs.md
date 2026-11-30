@@ -4,7 +4,7 @@
 - **Requirements:** R-17
 - **Decisions:** ADR 0022
 - **Model:** main session
-- **PR:** pending
+- **PR:** [#55](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/55)
 
 ## Goal
 Give Studio members more relevant software and technical art openings and a one-time digest of roles already open.
