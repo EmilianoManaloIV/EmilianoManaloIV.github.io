@@ -281,6 +281,32 @@ its category. The preview names the selected role while Discord publishing is of
 An accepted announcement will not resend after role setup or a label change.
 Remove the variable to return shared articles to mention-free webhook delivery.
 
+### Set up the Studio job feeds
+
+**Studio job feeds** runs daily around 16:23 UTC. You can also run it manually
+on `main`. By default the log shows up to five matches for each channel from
+Riot Games, Naughty Dog, and Sony Interactive Entertainment. It prioritizes
+internships, junior roles, and new-grad openings in Los Angeles, Orange County,
+or explicitly U.S.-remote positions.
+
+When you are ready to publish, create one incoming webhook in each channel.
+Save the URLs as repository Actions secrets `STUDIO_JOBS_SOFTWARE_WEBHOOK_URL`
+for `#software-jobs` and `STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL` for
+`#technical-art-jobs`. Set the Actions variable `STUDIO_JOBS_PUBLISH` to `true`
+and run **Studio job feeds** on `main`. The first successful read of each employer
+board records its existing listings. Later runs post at most one digest per
+channel per UTC day and suppress all mentions. Remove the variable to return to preview.
+
+The workflow keeps `studio-jobs.json` on `social-publishing-state`. Pause
+publishing before editing a pending claim. The affected feed stays paused while
+its delivery is unresolved. If a receipt includes a different
+channel and message ID, check there. For a missing receipt, verify the webhook
+history and possible destinations as well as the intended channel before
+clearing a claim. If delivery is confirmed, keep the claim and record `status`
+as `sent`, the Discord `messageId`, and `deliveredAt` as an ISO UTC timestamp.
+Leave an uncertain delivery pending.
+Restore the state file from its history before resuming if it ever goes missing.
+
 ## Add a project
 
 1. Open **Discussions** and click **New discussion**.
