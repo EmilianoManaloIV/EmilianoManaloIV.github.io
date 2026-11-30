@@ -67,3 +67,12 @@ The extra `share: linkedin-gallery` label selects the LinkedIn photo format. It 
 on the live discussion before sending. A gallery with no available photos uses the
 channel's existing fallback. The publisher reads older single-photo manifests and retains
 the per-article, per-channel publishing claims. [X posting limits](https://help.x.com/en/using-x/how-to-post) · [Buffer media limits](https://support.buffer.com/articles/attaching-images-videos-and-other-media-to-your-posts-eudySt0TnS) · [Buffer link attachments](https://developers.buffer.com/guides/hosting-media.html)
+
+## Amendment (2026-11-29, task 0016)
+
+The same `share: social` label opts an owner-authored Projects discussion into announcements.
+Project candidates declare their kind so the publisher can verify the canonical route and the
+current discussion before sending. Older manifests represent R&D. LinkedIn and X link to
+the project write-up. Instagram waits for a compatible project JPEG and keeps its claim
+available for a later deployment. Accepted channels remain deduplicated by discussion and
+channel. [Buffer's post inputs](https://developers.buffer.com/types/CreatePostInput.html)

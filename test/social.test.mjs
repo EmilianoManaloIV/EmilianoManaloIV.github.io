@@ -11,11 +11,15 @@ import { announcements, socialCandidate } from "../tools/social.mjs";
 const REPO = "EmilianoManaloIV/EmilianoManaloIV.github.io";
 const SITE = "https://emilianomanaloiv.github.io";
 const BRANCH = "social-publishing-state";
+const optInLabel = { name: "share: social" };
 const galleryLabel = { name: "share: linkedin-gallery" };
 const noFetch = "globalThis.fetch = () => { process.exit(91); };";
 const root = join(import.meta.dirname, "..");
 const fixture = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", "discussions.json"), "utf8"));
 const discussion = fixture.discussions.find(({ number }) => number === 14);
+const projectDiscussion = fixture.discussions.find(({ number }) => number === 24);
+const projectPath = "/projects/24-orbit-sketch/";
+const projectUrl = SITE + projectPath;
 const candidate = {
   number: 14,
   title: "Learning shaders, one triangle at a time",
@@ -48,8 +52,8 @@ const copy = {
 };
 const ids = { linkedin: "linked-in-id", x: "x-id", instagram: "insta-id" };
 const linkedinCard = { url: candidate.url, title: candidate.title, description: candidate.summary };
-const inputFor = (channel) => ({
-  channelId: ids[channel], text: copy[channel], assets: [],
+const inputFor = (channel, text = copy[channel]) => ({
+  channelId: ids[channel], text, assets: [],
   mode: "shareNow", schedulingType: "automatic", needsApproval: false,
 });
 const photoAsset = ({ url, alt }) => ({ image: { url, ...(alt ? { metadata: { altText: alt } } : {}) } });
@@ -90,10 +94,10 @@ function buildFixture(t, content, { unreadableManifestPath = false, liveMock } =
   return { out, manifest, posts: unreadableManifestPath ? null : JSON.parse(readFileSync(manifest, "utf8")), log: result.stdout };
 }
 
-function fixturePhoto(content, filename, alt) {
+function fixturePhoto(content, filename, alt, baseUrl = candidate.url) {
   const bytes = Buffer.from(content.media["https://github.com/user-attachments/assets/" + filename], "base64");
   const digest = createHash("sha256").update(bytes).digest("hex");
-  return { url: candidate.url + `social-${digest}.${filename.split(".").at(-1)}`, alt };
+  return { url: baseUrl + `social-${digest}.${filename.split(".").at(-1)}`, alt };
 }
 
 const livePhoto = (url) => new Response(null, {
@@ -121,10 +125,12 @@ const accepted = (channelId) => ({
 });
 
 function mockPublisher({
+  post = candidate,
   current = discussion,
-  page = `<link rel="canonical" href="${candidate.url}"><!-- social-revision: ${candidate.revision} -->`,
+  page = `<link rel="canonical" href="${post.url}"><!-- social-revision: ${post.revision} -->`,
   submit = accepted,
   instagramType = "business",
+  channelStatus = () => 200,
   headImage = (url) => {
     assert.equal(url, candidate.image.url);
     return new Response(null, { headers: { "Content-Type": "image/jpeg" } });
@@ -140,7 +146,7 @@ function mockPublisher({
   const states = [];
   const mutations = [];
   let file;
-  const statePath = `https://api.github.com/repos/${REPO}/contents/14.json`;
+  const statePath = `https://api.github.com/repos/${REPO}/contents/${post.number}.json`;
   return {
     calls, reports, states, mutations,
     report: (...args) => reports.push(args),
@@ -161,14 +167,14 @@ function mockPublisher({
       if (method === "POST" && url === "https://api.github.com/graphql") {
         const [owner, name] = REPO.split("/");
         const { after } = payload.variables;
-        assert.deepEqual(payload.variables, { owner, name, number: 14, after });
+        assert.deepEqual(payload.variables, { owner, name, number: post.number, after });
         assert.match(payload.query, /discussion\(number: \$number\)/);
         assert.match(payload.query, /labels\(first: \d+, after: \$after\)/);
         const live = loadCurrent(after);
         const labels = { pageInfo: { hasNextPage: false, endCursor: null }, ...live.labels };
         return Response.json({ data: { repository: { discussion: { ...live, labels } } } });
       }
-      if (method === "GET" && url === candidate.url) return new Response(page);
+      if (method === "GET" && url === post.url) return new Response(typeof page === "function" ? page() : page);
       if (method === "HEAD") return headImage(url);
       if (method === "POST" && url === "https://api.buffer.com") {
         assert.equal(headers.Authorization, "Bearer fake-buffer-key");
@@ -177,6 +183,8 @@ function mockPublisher({
           assert.match(payload.query, /\$organization: OrganizationId!/);
           assert.match(payload.query, /channels\(input: \{ organizationId: \$organization \}\) \{ id service type isDisconnected \}/);
           assert.deepEqual(payload.variables, { organization: "organization-id" });
+          const status = channelStatus();
+          if (status !== 200) return new Response(null, { status });
           return Response.json({ data: { channels: [
             { id: ids.linkedin, service: "linkedin" },
             { id: ids.x, service: "twitter" },
@@ -195,18 +203,21 @@ function mockPublisher({
   };
 }
 
-test("only labeled owner R&D posts announce and comment photos never supply card art (tasks 0004, 0008, 0013)", async (t) => {
+test("only opted-in owner discussions announce and comment photos never supply card art (tasks 0004, 0008, 0013, 0016)", async (t) => {
   const content = structuredClone(fixture);
   const post = content.discussions.find(({ number }) => number === 14);
   const comment = post.comments.nodes[0];
   comment.bodyHTML += '<p>Keep this visitor comment on the site.</p>'
     + attachArticlePreview(content, "comment", "A visitor's PNG");
-  for (const item of content.discussions.filter(({ number }) => [12, 3, 24].includes(number))) {
+  for (const item of content.discussions.filter(({ number }) => [12, 3, 23].includes(number))) {
     item.labels ??= { nodes: [] };
-    item.labels.nodes.push({ name: "share: social" });
+    item.labels.nodes.push(optInLabel);
   }
+  content.discussions.find(({ number }) => number === 21).labels.nodes.push(galleryLabel);
   const { out, posts } = buildFixture(t, content);
-  assert.deepEqual(posts, [candidate], "unlabeled #11 and labeled stranger #12, guestbook #3 and project #24 are excluded");
+  assert.deepEqual(posts, [candidate], "untagged R&D and projects, tagged visitors, and the tagged guestbook are excluded");
+  const untaggedProject = readFileSync(join(out, projectPath, "index.html"), "utf8");
+  assert.doesNotMatch(untaggedProject, /social-revision/);
   assert.ok(!existsSync(join(out, "social.json")), "the manifest is outside the deployed site");
   const article = join(out, new URL(candidate.url).pathname);
   const page = readFileSync(join(article, "index.html"), "utf8");
@@ -241,6 +252,212 @@ test("only labeled owner R&D posts announce and comment photos never supply card
   assert.deepEqual(mock.calls.slice(callsBefore).map(({ method, url }) => [method, url]), [
     ["GET", `https://api.github.com/repos/${REPO}/contents/14.json?ref=${BRANCH}`],
   ], "renaming an accepted Discussion only reads its existing record");
+});
+
+test("the live build and publisher follow a project's paginated opt-in and gallery labels (task 0016)", async (t) => {
+  const empty = { hasNextPage: false, endCursor: null };
+  const labelPages = {
+    "project-opt-in": {
+      nodes: [optInLabel], pageInfo: { hasNextPage: true, endCursor: "project-gallery" },
+    },
+    "project-gallery": { nodes: [galleryLabel, { name: "skill: Hidden skill on next label page" }], pageInfo: empty },
+  };
+  const summary = "This sketch draws shapes orbiting a point.";
+  const current = {
+    ...projectDiscussion,
+    updatedAt: "2026-11-29T19:00:00Z",
+    bodyHTML: '<p>Link: <a href="https://example.com/sketch">https://example.com/sketch</a></p><p>' + summary + '</p>',
+    labels: { nodes: projectDiscussion.labels.nodes, pageInfo: { hasNextPage: true, endCursor: "project-opt-in" } },
+  };
+  const repo = {
+    discussionCategories: { nodes: fixture.categories.map((name) => ({ name })) },
+    discussions: { nodes: [current], pageInfo: empty },
+  };
+  const liveMock = `
+    const pages = ${JSON.stringify(labelPages)};
+    globalThis.fetch = async (url, options) => {
+      if (url !== "https://api.github.com/graphql" || options.method !== "POST") process.exit(91);
+      const { query, variables } = JSON.parse(options.body);
+      if (variables.cursor === null) return Response.json({ data: { repository: ${JSON.stringify(repo)} } });
+      const labels = pages[variables.after];
+      if (variables.number !== 24 || !labels || !query.includes("labels(")) process.exit(91);
+      return Response.json({ data: { repository: { discussion: { labels } } } });
+    };
+  `;
+  const { out, posts } = buildFixture(t, fixture, { liveMock });
+  assert.equal(posts.length, 1);
+  const [post] = posts;
+  assert.deepEqual(post, {
+    kind: "project", number: 24, title: "Orbit Sketch", url: projectUrl,
+    text: summary, summary, updatedAt: current.updatedAt, linkedinGallery: true, revision: post.revision,
+  });
+  assert.match(post.revision, /^[a-f0-9]{64}$/);
+  const page = readFileSync(join(out, projectPath, "index.html"), "utf8");
+  assert.ok(page.includes(`<link rel="canonical" href="${projectUrl}">`));
+  assert.ok(!page.includes("Hidden skill on next label page"), "extra social label pages do not change the visible skills");
+  assert.ok(page.includes(`<!-- social-revision: ${post.revision} -->`));
+  assert.match(page, /href="https:\/\/example\.com\/sketch"/, "the external project link is still on the page");
+
+  const mock = mockPublisher({
+    post, page,
+    loadCurrent: (after) => after === null ? current : { ...current, labels: labelPages[after] },
+    headImage: (url) => assert.fail("A photo-free project must not look up " + url),
+  });
+  await publishSocial(posts, env, mock);
+  const captions = "Orbit Sketch\n\n" + summary;
+  assert.deepEqual(mock.mutations.map(({ input }) => input), [
+    { ...inputFor("linkedin", captions + "\n\n" + projectUrl),
+      metadata: { linkedin: { linkAttachment: { url: projectUrl, title: "Orbit Sketch", description: summary } } } },
+    inputFor("x", captions + "\n" + projectUrl),
+  ]);
+  const cursors = mock.calls.filter(({ url }) => url === "https://api.github.com/graphql")
+    .map(({ payload }) => payload.variables.after);
+  assert.ok(cursors.includes("project-opt-in"));
+  assert.ok(cursors.includes("project-gallery"));
+  assert.ok(!mock.calls.some(({ method }) => method === "HEAD"));
+});
+
+function optedInProject() {
+  const content = structuredClone(fixture);
+  const project = content.discussions.find(({ number }) => number === 24);
+  project.labels.nodes.push(optInLabel);
+  return { content, project };
+}
+
+function buildProject(t, content) {
+  const { posts, out } = buildFixture(t, content);
+  const post = posts.find(({ number }) => number === 24);
+  assert.ok(post, "the opted-in project has a social announcement");
+  assert.equal(post.url, projectUrl);
+  return { post, page: readFileSync(join(out, projectPath, "index.html"), "utf8") };
+}
+
+for (const gallery of [false, true]) {
+  test("a project shares a LinkedIn " + (gallery ? "photo gallery" : "link card") + " and X photos (task 0016)", async (t) => {
+    const { content, project } = optedInProject();
+    if (gallery) project.labels.nodes.push(galleryLabel);
+    const summary = "A sketchpad for orbital drawings.";
+    project.bodyHTML = "<p>" + summary + "</p>"
+      + attachArticlePreview(content, "project-preview", "Orbit screenshot")
+      + attachJpeg(content, "project-detail", "Orbit detail");
+    const { post, page } = buildProject(t, content);
+    const png = fixturePhoto(content, "project-preview.png", "Orbit screenshot", projectUrl);
+    const jpeg = fixturePhoto(content, "project-detail.jpg", "Orbit detail", projectUrl);
+    const photos = [png, jpeg];
+    const caption = "Orbit Sketch\n\n" + summary;
+    const linkedinText = caption + "\n\n" + projectUrl;
+    const linkAttachment = { url: projectUrl, title: "Orbit Sketch", description: summary, thumbnail: { url: png.url } };
+    const xText = caption + "\n" + projectUrl;
+    const instagramText = caption + "\n\nRead it via the Projects link in my bio.";
+    assert.deepEqual(post.image, jpeg);
+
+    const preview = mockPublisher({ post });
+    assert.equal(await publishSocial([post], { PAGES_DEPLOYED: "success" }, preview), true);
+    assert.deepEqual(preview.calls, []);
+    assert.deepEqual(preview.reports, [
+      [post, "linkedin", "preview", { text: linkedinText, linkAttachment, ...(gallery && { photos }) }],
+      [post, "x", "preview", { text: xText, photos }],
+      [post, "instagram", "preview", { text: instagramText, image: jpeg }],
+    ]);
+
+    const mock = mockPublisher({ post, page, current: project, headImage: livePhoto });
+    assert.equal(await publishSocial([post], env, mock), true);
+    assert.deepEqual(mock.mutations.map(({ input }) => input), [
+      { ...inputFor("linkedin", linkedinText), ...(gallery
+        ? { assets: photos.map(photoAsset) }
+        : { metadata: { linkedin: { linkAttachment } } }) },
+      { ...inputFor("x", xText), assets: photos.map(photoAsset) },
+      { ...inputFor("instagram", instagramText), assets: [photoAsset(jpeg)], metadata: instagramInput.metadata },
+    ]);
+  });
+}
+
+test("Instagram waits for an eligible reachable project JPEG and resumes without repeating LinkedIn or X (task 0016)", async (t) => {
+  const { content, project } = optedInProject();
+  project.bodyHTML += attachArticlePreview(content, "png-only", "An eligible PNG for LinkedIn and X");
+  let deployment = buildProject(t, content);
+  const first = deployment.post;
+  assert.equal(first.image, undefined);
+  assert.ok(first.images.linkedin.url.endsWith(".png"));
+  let checkedPhoto;
+  let reachable = false;
+  let bufferUnavailable = false;
+  const mock = mockPublisher({
+    post: first, page: () => deployment.page, current: project,
+    channelStatus: () => bufferUnavailable ? 503 : 200,
+    headImage(url) {
+      if (url === first.images.linkedin.url) return livePhoto(url);
+      assert.equal(url, checkedPhoto, "never probe the R&D cover for a project");
+      return reachable ? livePhoto(url) : missingImage();
+    },
+  });
+  await publishSocial([first], env, mock);
+  assert.deepEqual(mock.mutations.map(({ input }) => input.channelId), [ids.linkedin, ids.x]);
+  assert.deepEqual(mock.reports.at(-1), [first, "instagram", "Waiting for project photo"]);
+  const acceptedChannels = { linkedin: mock.states.at(-1).linkedin, x: mock.states.at(-1).x };
+  assert.equal(acceptedChannels.linkedin.status, "accepted");
+  assert.equal(acceptedChannels.x.status, "accepted");
+  assert.equal(mock.states.at(-1).instagram.status, "not_sent");
+
+  project.updatedAt = "2026-11-29T19:00:00Z";
+  project.bodyHTML += attachJpeg(content, "missing", "An eligible JPEG not yet reachable", 720, 720);
+  deployment = buildProject(t, content);
+  const second = deployment.post;
+  checkedPhoto = fixturePhoto(content, "missing.jpg", "An eligible JPEG not yet reachable", projectUrl).url;
+  assert.equal(second.image.url, checkedPhoto);
+  assert.notEqual(second.revision, first.revision);
+  bufferUnavailable = true;
+  await publishSocial([second], env, mock);
+  assert.deepEqual(mock.reports.at(-1), [second, "instagram", "Waiting for project photo"]);
+  assert.equal(mock.states.at(-1).instagram.status, "not_sent");
+  assert.equal(mock.states.at(-1).instagram.revision, second.revision);
+  assert.deepEqual(mock.mutations.map(({ input }) => input.channelId), [ids.linkedin, ids.x]);
+
+  bufferUnavailable = false;
+  reachable = true;
+  assert.equal(await publishSocial([second], env, mock), true);
+  const instagramText = `${second.title}\n\n${second.text}\n\nRead it via the Projects link in my bio.`;
+  assert.deepEqual(mock.mutations.map(({ input }) => input.channelId), [ids.linkedin, ids.x, ids.instagram]);
+  assert.deepEqual(mock.mutations.at(-1).input, {
+    ...inputFor("instagram", instagramText), assets: [photoAsset(second.image)],
+    metadata: instagramInput.metadata,
+  });
+  const { linkedin, x, instagram } = mock.states.at(-1);
+  assert.deepEqual({ linkedin, x }, acceptedChannels);
+  assert.equal(instagram.status, "accepted");
+  assert.equal(instagram.revision, second.revision);
+  assert.deepEqual(mock.calls.filter(({ method }) => method === "HEAD").map(({ url }) => url), [
+    first.images.linkedin.url, first.images.x.url, second.image.url, second.image.url,
+  ]);
+  const mutationsBefore = mock.mutations.length;
+  assert.equal(await publishSocial([second], env, mock), true);
+  assert.equal(mock.mutations.length, mutationsBefore);
+});
+
+test("a stale project manifest cannot publish after a move, rename, or redeploy (task 0016)", async (t) => {
+  const { content, project } = optedInProject();
+  const { post, page } = buildProject(t, content);
+  // Leave the old page reachable for the Discussion changes, so the live Discussion must veto them.
+  for (const [change, current, livePage, reason, checksPage] of [
+    ["moved to R&D", { ...project, category: { name: "R&D" } }, page, "discussion moved or renamed", false],
+    ["moved to Guestbook", { ...project, category: { name: "Guestbook" } }, page, "discussion no longer eligible", false],
+    ["renamed", { ...project, title: "Orbit Sketch 2" }, page, "discussion moved or renamed", false],
+    ["opt-in removed", { ...project, labels: projectDiscussion.labels }, page, "discussion no longer eligible", false],
+    ["no longer the owner's", { ...project, author: { login: "someone-else" } }, page, "discussion no longer eligible", false],
+    ["updated upstream", { ...project, updatedAt: "2026-11-29T19:00:00Z" }, page, "waiting for live page", false],
+    ["different deployed revision", project, page.replace(post.revision, "b".repeat(64)), "waiting for live page", true],
+    ["different canonical URL", project, page.replace(`rel="canonical" href="${projectUrl}"`, `rel="canonical" href="${SITE}/projects/24/"`), "waiting for live page", true],
+  ]) {
+    await t.test(change, async () => {
+      const mock = mockPublisher({ post, current, page: livePage });
+      assert.equal(await publishSocial([post], env, mock), reason !== "waiting for live page");
+      assert.deepEqual(mock.reports, [[post, null, reason]]);
+      assert.deepEqual(mock.states, []);
+      assert.deepEqual(mock.mutations, []);
+      const publishedPageChecks = mock.calls.filter(({ method, url }) => method === "GET" && url === projectUrl);
+      assert.equal(publishedPageChecks.length, Number(checksPage));
+    });
+  }
 });
 
 test("all three channels keep the complete opening paragraph and the paragraph break (task 0006)", (t) => {

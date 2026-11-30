@@ -1,7 +1,10 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { escapeHtml, postPath } from "./render.mjs";
-import { CHANNELS, COVER, PHOTO_LIMITS, WAIT_FOR_GALLERY, coverImage, revisionMarker, runSocial, wantsLinkedInGallery, wantsSocial } from "./social.mjs";
+import { escapeHtml } from "./render.mjs";
+import {
+  CHANNELS, COVER, PHOTO_LIMITS, WAIT_FOR_GALLERY, WAIT_FOR_PROJECT_PHOTO,
+  coverImage, revisionMarker, runSocial, socialKind, socialPath, wantsLinkedInGallery, wantsSocial,
+} from "./social.mjs";
 
 const SITE = "https://emilianomanaloiv.github.io";
 const REPO = "EmilianoManaloIV/EmilianoManaloIV.github.io";
@@ -35,7 +38,8 @@ function reportLine(post, channel, status, message) {
   const card = message.photos?.length ? undefined : message.linkAttachment;
   const photo = card?.thumbnail ?? message.image;
   const photos = (message.photos ?? (photo ? [photo] : [])).slice(0, PHOTO_LIMITS[channel]);
-  const format = card ? "Link card" : photos.length > 1 ? `Photo gallery (${photos.length})` : photos.length ? "Single photo" : "Text and link";
+  const format = post.kind === "project" && channel === "instagram" && !photos.length ? WAIT_FOR_PROJECT_PHOTO
+    : card ? "Link card" : photos.length > 1 ? `Photo gallery (${photos.length})` : photos.length ? "Single photo" : "Text and link";
   const images = photos.map(({ url }, index) => `![${NAMES[channel]} ${card ? "card thumbnail" : "image " + (index + 1)}](${url})`).join("\n\n");
   const link = card ? `\n\n<strong>Link card:</strong> <a href="${escapeHtml(card.url)}">${escapeHtml(card.title)}</a>`
     + (card.description ? `<p>${escapeHtml(card.description)}</p>` : "") : "";
@@ -92,7 +96,10 @@ async function eligibility(post, channel, github, request) {
     });
     if (errors || !data?.repository) throw new PublishingError("Could not verify the discussion label");
     discussion = data.repository.discussion;
-    if (!discussion || SITE + postPath(discussion) !== post.url) return "discussion removed or renamed";
+    if (!discussion || discussion.number !== post.number) return "discussion removed or renamed";
+    const kind = socialKind(discussion);
+    if (!kind) return "discussion no longer eligible";
+    if (SITE + socialPath({ ...discussion, kind }) !== post.url) return "discussion moved or renamed";
     social ||= wantsSocial(discussion);
     gallery ||= wantsLinkedInGallery(discussion);
     if (social && (channel !== "linkedin" || gallery)) break;
@@ -137,7 +144,14 @@ function bufferClient({ key, organization, channelIds }, request) {
       return false;
     }
   }
-  async function prepare(channel, { text, image, photos = image ? [image] : [], linkAttachment }) {
+  async function availablePhotos(photos, limit) {
+    const reachable = await Promise.all(photos.map(async (photo) => await liveImage(photo) ? photo : null));
+    return reachable.filter(Boolean).slice(0, limit);
+  }
+  async function prepare(channel, { text, image, photos = image ? [image] : [], linkAttachment }, post) {
+    const needsProjectPhoto = channel === "instagram" && post.kind === "project";
+    const projectPhotos = needsProjectPhoto ? await availablePhotos(photos, PHOTO_LIMITS.instagram) : null;
+    if (projectPhotos?.length === 0) return { waiting: WAIT_FOR_PROJECT_PHOTO };
     const channelId = channelIds[channel];
     const input = { channelId, text, assets: [], mode: "shareNow", schedulingType: "automatic", needsApproval: false };
     try {
@@ -149,8 +163,7 @@ function bufferClient({ key, organization, channelIds }, request) {
       if (channel === "instagram" && connection.type === "profile") {
         return reject("Instagram automatic publishing needs a professional connection.");
       }
-      const reachable = await Promise.all(photos.map(async (photo) => await liveImage(photo) ? photo : null));
-      const available = reachable.filter(Boolean).slice(0, PHOTO_LIMITS[channel]);
+      const available = projectPhotos ?? await availablePhotos(photos, PHOTO_LIMITS[channel]);
       if (channel === "linkedin" && !available.length) {
         const { thumbnail, ...card } = linkAttachment;
         // In gallery mode, an unavailable thumbnail was already checked with the other photos.
@@ -217,7 +230,7 @@ export async function publishSocial(posts, env, { fetch = globalThis.fetch, repo
   }
 
   for (const post of posts) {
-    const prefix = SITE + postPath(post);
+    const prefix = SITE + socialPath(post);
     const localPhoto = (photo, pattern) => typeof photo?.url === "string" &&
       photo.url.startsWith(prefix) && pattern.test(photo.url.slice(prefix.length));
     const optionalPhotos = [post.images?.linkedin, post.images?.x].filter(Boolean);
@@ -226,10 +239,12 @@ export async function publishSocial(posts, env, { fetch = globalThis.fetch, repo
       Array.isArray(photos) && photos.length > 0 && photos.length <= 20 &&
       new Set(photos.map((photo) => photo?.url)).size === photos.length &&
       photos.every((photo) => localPhoto(photo, channel === "instagram" ? /^social-[a-f0-9]{64}\.jpg$/ : /^social-[a-f0-9]{64}\.(jpg|png)$/)));
-    if (!Number.isSafeInteger(post.number) || post.number < 1 ||
+    const instagramImage = localPhoto(post.image, /^social-[a-f0-9]{64}\.jpg$/) ||
+      (post.kind === "project" ? post.image === undefined : post.image?.url === SITE + COVER);
+    if (![undefined, "project"].includes(post.kind) || !Number.isSafeInteger(post.number) || post.number < 1 ||
         !/^[a-f0-9]{64}$/.test(post.revision) || !Number.isFinite(Date.parse(post.updatedAt)) ||
         prefix !== post.url ||
-        (post.image?.url !== SITE + COVER && !localPhoto(post.image, /^social-[a-f0-9]{64}\.jpg$/)) ||
+        !instagramImage ||
         !optionalPhotos.every((photo) => localPhoto(photo, /^social-[a-f0-9]{64}\.(jpg|png)$/)) ||
         !validGalleries || (post.linkedinGallery !== undefined && typeof post.linkedinGallery !== "boolean")) {
       throw new PublishingError("Invalid article or image URL in the social manifest");
@@ -252,7 +267,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   try {
     const posts = JSON.parse(readFileSync(process.argv[2], "utf8"));
     output("## Social announcements\n\n");
-    if (!posts.length) output("No tagged R&D posts in this deployment.\n");
+    if (!posts.length) output("No tagged R&D posts or projects in this deployment.\n");
     const done = await publishSocial(posts, process.env, {
       report: (...args) => output(reportLine(...args)),
     });

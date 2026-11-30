@@ -9,7 +9,7 @@ For how the site was made and how it works inside, see the [README](../README.md
 - [Link previews and home-screen icon](#link-previews-and-home-screen-icon)
 - [Update your CV](#update-your-cv)
 - [Publish an R&D post](#publish-an-rd-post)
-- [Announce an R&D post on social media](#announce-an-rd-post-on-social-media)
+- [Announce an R&D post or project on social media](#announce-an-rd-post-on-social-media)
 - [Add a project](#add-a-project)
 - [Add a video clip](#add-a-video-clip)
 - [Skills on the About page](#skills-on-the-about-page)
@@ -113,7 +113,9 @@ For posts that argue a view, rants included, open the discussion and pick the **
 
 ## Announce an R&D post on social media
 
-The `share: social` label opts an R&D article into announcements on LinkedIn, X, and Instagram.
+The `share: social` label opts one of your R&D articles or Projects write-ups into announcements
+on LinkedIn, X, and Instagram. LinkedIn and X link to the published write-up. A project's
+`Link:` line supplies the demo or repository button on its page.
 To use a photo post on LinkedIn, add `share: linkedin-gallery` before or alongside `share: social`.
 The **Social announcements** workflow starts after Pages deploys. It uses the author's compatible
 photos in article order, skipping duplicates and unavailable files. Put the photo you want featured first.
@@ -126,8 +128,11 @@ photos in article order, skipping duplicates and unavailable files. Put the phot
   alt text up to 1,000 characters. The article link stays in the post. If no photo qualifies, it
   publishes the text and link.
 - **Instagram** uses up to 20 JPEGs, each at least 320 px wide, up to 8 MB, and between 4:5 and
-  1.91:1. With two or more photos, the first sets the carousel's aspect ratio. If no photo qualifies,
-  it uses the branded R&D cover. The caption points to the R&D link in your bio.
+  1.91:1. With two or more photos, the first sets the carousel's aspect ratio. The caption points
+  to the R&D or Projects link in your bio. Add `https://emilianomanaloiv.github.io/projects/`
+  to your bio before opting in a project. If no compatible project photo is reachable, the workflow
+  reports **Waiting for project photo**. Adding one lets Instagram publish after the next deploy.
+  R&D posts use the branded cover when no compatible photo is available.
 
 The workflow preview lists the format and selected photos. Published channels are tracked per
 article, so changing labels later does not resend an announcement.
@@ -148,8 +153,8 @@ Instagram bio prompt. The website displays the full article and its supported at
    Under **Variables**, add `BUFFER_ORGANIZATION_ID` and `BUFFER_CHANNEL_IDS`. The latter is a JSON object
    such as `{"linkedin":"yourLinkedInId","x":"yourXId","instagram":"yourInstagramId"}`.
 3. Create the `social-publishing-state` branch from `main`. This branch tracks submissions. Keep it after
-   merging feature branches. Create the `share: social` repository label and apply it to a single R&D
-   article you want to announce.
+   merging feature branches. Apply the repository's `share: social` label to the R&D article or
+   project you want to announce.
 4. Leave `SOCIAL_PUBLISH` unset or set it to `false`. Open the **Social announcements** run's **Summary** to review the
    exact announcements and image. Once you're ready, set `SOCIAL_PUBLISH` to `true` and use **Run workflow**
    on `main`, or wait for the scheduled run. Check the three channels in Buffer under **Sent**.
