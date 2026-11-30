@@ -4,7 +4,7 @@
 - **Requirements:** R-15, R-16
 - **Decisions:** amend ADR 0021
 - **Model:** main session
-- **PR:** [Shared social label](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pulls?q=is%3Apr+head%3Atask%2F0018-one-social-label)
+- **PR:** [#51](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/51)
 
 ## Goal
 
