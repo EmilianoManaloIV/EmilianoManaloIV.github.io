@@ -1,16 +1,19 @@
 import { readFileSync } from "node:fs";
 import { domainToASCII } from "node:url";
-import { articleImages, isPost, plainText } from "./render.mjs";
+import { articleImages, isPost, isProject, plainText, postPath, projectPath } from "./render.mjs";
 
 export const SOCIAL_LABEL = "share: social";
 export const LINKEDIN_GALLERY_LABEL = "share: linkedin-gallery";
 export const WAIT_FOR_GALLERY = "waiting for LinkedIn gallery setting";
+export const WAIT_FOR_PROJECT_PHOTO = "Waiting for project photo";
 export const CHANNELS = ["linkedin", "x", "instagram"];
 export const PHOTO_LIMITS = { linkedin: 20, x: 4, instagram: 20 };
 export const COVER = "/assets/img/rd-social.jpg";
 export const coverImage = (site) => ({ url: site + COVER, alt: "R&D on Emiliano Panday Manalo IV's website" });
+export const socialKind = (discussion) => isProject(discussion) ? "project" : isPost(discussion) ? "rd" : null;
+export const socialPath = (post) => post.kind === "project" ? projectPath(post) : postPath(post);
 export const wantsSocial = (discussion) =>
-  isPost(discussion) && discussion.labels?.nodes?.some(({ name }) => name === SOCIAL_LABEL);
+  !!socialKind(discussion) && discussion.labels?.nodes?.some(({ name }) => name === SOCIAL_LABEL);
 export const wantsLinkedInGallery = (discussion) =>
   discussion.labels?.nodes?.some(({ name }) => name === LINKEDIN_GALLERY_LABEL) === true;
 
@@ -37,12 +40,15 @@ export function socialCandidate(post, article, media, site) {
     .filter(Boolean)
     .join("\n\n");
   const updatedAt = post.updatedAt ?? post.createdAt;
-  const image = selected.instagram[0] ?? coverImage(site);
+  const project = isProject(post);
+  const image = selected.instagram[0] ?? (project ? null : coverImage(site));
   const images = Object.fromEntries(["linkedin", "x"].filter((channel) => selected[channel].length)
     .map((channel) => [channel, selected[channel][0]]));
   const galleries = Object.fromEntries(Object.entries(selected).filter(([, photos]) => photos.length > 1));
   return {
-    number: post.number, title: post.title, text, summary: post.summary, url: site + post.path, updatedAt, image,
+    number: post.number, title: post.title, text, summary: post.summary, url: site + post.path, updatedAt,
+    ...(image && { image }),
+    ...(project && { kind: "project" }),
     ...(Object.keys(images).length && { images }),
     ...(Object.keys(galleries).length && { galleries }),
     ...(linkedinGallery && { linkedinGallery }),
@@ -112,7 +118,7 @@ export function announcements(post) {
   const text = (post.text ?? post.summary ?? "").normalize("NFC");
   const article = [title, text].filter(Boolean).join("\n\n");
   const link = "\n\n" + post.url;
-  const bio = "\n\nRead it via the R&D link in my bio.";
+  const bio = post.kind === "project" ? "\n\nRead it via the Projects link in my bio." : "\n\nRead it via the R&D link in my bio.";
   const linkedInPhotos = post.galleries?.linkedin ?? (post.images?.linkedin ? [post.images.linkedin] : []);
   return {
     // Buffer counts the LinkedIn link as 24 characters and the two newlines as two.
@@ -172,11 +178,18 @@ export async function runSocial({ posts, enabled, eligible, loadState, prepare, 
         if (firstCheck === "waiting for live page") complete = false;
         break;
       }
-      const preparation = await prepare(channel, messages[channel]);
+      const preparation = await prepare(channel, messages[channel], post);
 
       const attempt = {
         channelId: channelIds[channel], attemptedAt: new Date().toISOString(), url: post.url, revision: post.revision,
       };
+      if (preparation.waiting) {
+        if (previous?.reason !== preparation.waiting || previous?.revision !== post.revision) {
+          await state.save(channel, { ...attempt, status: "not_sent", reason: preparation.waiting });
+        }
+        report(post, channel, preparation.waiting);
+        continue;
+      }
       if (preparation.rejection) {
         await state.save(channel, { ...attempt, ...preparation.rejection });
         report(post, channel, "rejected");

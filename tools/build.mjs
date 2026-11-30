@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import * as r from "./render.mjs";
 import { qrSvg } from "./qr.mjs";
-import { COVER, revisionMarker, socialCandidate, wantsLinkedInGallery, wantsSocial } from "./social.mjs";
+import { COVER, LINKEDIN_GALLERY_LABEL, SOCIAL_LABEL, revisionMarker, socialCandidate, socialKind, wantsLinkedInGallery, wantsSocial } from "./social.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://emilianomanaloiv.github.io";
@@ -100,17 +100,20 @@ async function fetchDiscussions() {
   } while (cursor);
   const guestbook = r.findGuestbook(all);
   for (const discussion of all.filter((d) => r.isPost(d) || r.isProject(d) || d === guestbook)) {
-    if (socialManifest && r.isPost(discussion)) {
+    if (socialManifest && socialKind(discussion)) {
       try {
         let { pageInfo } = discussion.labels;
         while (pageInfo.hasNextPage && !(wantsSocial(discussion) && wantsLinkedInGallery(discussion))) {
           const { repository } = await graphql(auth, MORE_LABELS, { owner, name, number: discussion.number, after: pageInfo.endCursor });
           if (!repository.discussion) break;
-          discussion.labels.nodes.push(...repository.discussion.labels.nodes);
+          // Extra pages are queried for the social handoff only. Keep site labels consistent across builds.
+          const labels = repository.discussion.labels.nodes.filter(({ name }) =>
+            name === SOCIAL_LABEL || name === LINKEDIN_GALLERY_LABEL);
+          discussion.labels.nodes.push(...labels);
           pageInfo = repository.discussion.labels.pageInfo;
         }
       } catch {
-        warn("could not read all social labels for R&D discussion #" + discussion.number);
+        warn("could not read all social labels for discussion #" + discussion.number);
       }
     }
     let { pageInfo } = discussion.comments;
@@ -251,9 +254,8 @@ function write(file, html) {
 
 function prepareSocial(post, article, media, dir) {
   const candidate = socialCandidate(post, article, media, SITE);
-  if (!candidate) return null;
   let instagramBytes;
-  const photos = new Set([candidate.image, ...Object.values(candidate.images ?? {}), ...Object.values(candidate.galleries ?? {}).flat()]);
+  const photos = new Set([candidate.image, ...Object.values(candidate.images ?? {}), ...Object.values(candidate.galleries ?? {}).flat()].filter(Boolean));
   const localized = new Map();
   for (const photo of photos) {
     const useCover = photo.url === SITE + COVER;
@@ -286,8 +288,22 @@ function prepareSocial(post, article, media, dir) {
     }
     if (!Object.keys(candidate.galleries).length) delete candidate.galleries;
   }
-  candidate.revision = createHash("sha256").update(JSON.stringify(candidate)).update(instagramBytes).digest("hex");
+  const revision = createHash("sha256").update(JSON.stringify(candidate));
+  if (instagramBytes) revision.update(instagramBytes);
+  candidate.revision = revision.digest("hex");
   return candidate;
+}
+
+function addSocialRevision(page, post, body, media, dir, candidates) {
+  if (!socialManifest || !wantsSocial(post)) return page;
+  try {
+    const candidate = prepareSocial(post, localize(body, media), media, dir);
+    candidates.push(candidate);
+    return page.replace("</head>", revisionMarker(candidate.revision) + "\n</head>");
+  } catch {
+    warn("could not prepare a social announcement for discussion #" + post.number);
+    return page;
+  }
 }
 
 async function build() {
@@ -324,7 +340,7 @@ async function build() {
     const article = localize(body, media);
     const commentCount = r.countComments(comments);
     const post = { ...d, path, summary: r.summary(plainBody, { skipEmpty: true }), minutes: r.readingMinutes(plainBody), commentCount };
-    let page = r.fill(template, {
+    const page = r.fill(template, {
       title: r.escapeHtml(d.title),
       description: r.escapeHtml(post.summary),
       path,
@@ -337,20 +353,9 @@ async function build() {
       comment_count: commentCount,
       discussion_url: r.escapeHtml(d.url),
     });
-    if (socialManifest) {
-      try {
-        const candidate = prepareSocial(post, localize(plainBody, media), media, dir);
-        if (candidate) {
-          socialPosts.push(candidate);
-          page = page.replace("</head>", revisionMarker(candidate.revision) + "\n</head>");
-        }
-      } catch {
-        warn("could not prepare a social announcement for R&D discussion #" + post.number);
-      }
-    }
     const articleFile = join(dir, "index.html");
     articlePreviews.set(articleFile, r.articlePreviewImage(article, media, SITE + path));
-    write(articleFile, page);
+    write(articleFile, addSocialRevision(page, post, plainBody, media, dir, socialPosts));
     // /rd/<number>/ always reaches the current address, so renamed posts keep old links working.
     write(join(out, "rd", String(d.number), "index.html"), r.redirectPage(path, SITE));
     posts.push(post);
@@ -384,22 +389,20 @@ async function build() {
       media: first ? { src: `${path}${first.file}`, width: first.width, height: first.height, clip: first.clip } : null,
     };
     const actions = [link ? `<li><a class="tag tag-link" href="${link}">${title} link</a></li>` : "", r.projectSkillTags(skills)].filter(Boolean).join("\n          ");
-    write(
-      join(dir, "index.html"),
-      r.fill(projectTemplate, {
-        title,
-        description: r.escapeHtml(project.summary),
-        path,
-        date_iso: r.isoDate(d.createdAt),
-        date: r.formatDate(d.createdAt),
-        minutes: project.minutes,
-        actions,
-        body: localize(richBody, media),
-        comments: localize(thread, media),
-        comment_count: r.countComments(comments),
-        discussion_url: r.escapeHtml(d.url),
-      }),
-    );
+    const page = r.fill(projectTemplate, {
+      title,
+      description: r.escapeHtml(project.summary),
+      path,
+      date_iso: r.isoDate(d.createdAt),
+      date: r.formatDate(d.createdAt),
+      minutes: project.minutes,
+      actions,
+      body: localize(richBody, media),
+      comments: localize(thread, media),
+      comment_count: r.countComments(comments),
+      discussion_url: r.escapeHtml(d.url),
+    });
+    write(join(dir, "index.html"), addSocialRevision(page, project, body, media, dir, socialPosts));
     write(join(out, "projects", String(d.number), "index.html"), r.redirectPage(path, SITE));
     projects.push(project);
   }

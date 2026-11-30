@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-29 (round 38) · Share selected Projects on social media (task 0016, ADR 0020)
+
+**Asked.** “Can I also have the option of sharing certain projects as well?”
+
+**Added.** The `share: social` label opts a project into social announcements after the write-up deploys. LinkedIn and X link to the write-up. Instagram directs readers to Projects in the profile bio and waits for an eligible project JPEG. Accepted channels do not post again when a JPEG becomes available.
+
+**Changed after the review.** The publisher checks project JPEG availability before querying Buffer, so a simultaneous Buffer outage cannot block the photo retry. Extra label pages contribute sharing labels without altering displayed skills.
+
+**Checked.** Fixtures and mocked submissions cover opt-in, stale deployments, channel previews, and retrying Instagram on the same deployed revision. Offline ran 256 tests (253 passed, two skipped, one todo), fixture ran 281 (280 passed, one todo), and live ran 271 (268 passed, two skipped, one todo). JavaScript totaled 19,671 bytes gzipped. The largest page was about 142 KB.
+
 ## 2026-11-29 (round 37) · Preserve Markdown in R&D and Projects (task 0015, ADR 0005)
 
 **Asked.** Preserve GitHub Markdown features in R&D and project write-ups.

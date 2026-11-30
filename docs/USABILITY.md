@@ -36,6 +36,7 @@ task 0001 were back-filled from the pull requests that fixed them (ADR 0018) and
 | LinkedIn announcements showed a separate photo, and shared R&D links lacked article-specific artwork. | LinkedIn gets a clickable article card. R&D pages provide their own preview image when an eligible author image is available (task 0013, ADR 0011 and 0020). |
 | Social announcements could show only one of an article's photos. | X and Instagram can show multiple photos in the same post. A second Discussion label selects the LinkedIn photo format (task 0014, ADR 0020). |
 | Readers lost checklist status and in-article navigation when a write-up left GitHub. Wide technical content could crowd out the prose. | Explicit task states, heading and footnote jumps, and local scrolling for code and tables (task 0015, ADR 0005). |
+| Project write-ups had to be shared manually on each platform. | The same `share: social` label opts in a project. Instagram can wait for a compatible project image while LinkedIn and X publish (task 0016, ADR 0020). |
 
 ## Known
 
