@@ -3,7 +3,7 @@
 - **Status:** done
 - **Requirements:** R-17
 - **Decisions:** ADR 0022
-- **PR:** pending
+- **PR:** [#53](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/53)
 
 ## Goal
 
