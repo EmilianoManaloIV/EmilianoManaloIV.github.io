@@ -106,7 +106,7 @@ async function fetchDiscussions() {
     if (socialManifest && socialKind(discussion)) {
       try {
         let { pageInfo } = discussion.labels;
-        while (pageInfo.hasNextPage && !(wantsSocial(discussion) && wantsLinkedInGallery(discussion) && wantsDiscord(discussion))) {
+        while (pageInfo.hasNextPage && !(wantsSocial(discussion) && wantsLinkedInGallery(discussion))) {
           const { repository } = await graphql(auth, MORE_LABELS, { owner, name, number: discussion.number, after: pageInfo.endCursor });
           if (!repository.discussion) break;
           // Extra pages are queried for the social handoff only. Keep site labels consistent across builds.
@@ -298,7 +298,7 @@ function prepareSocial(post, article, media, dir) {
 }
 
 function addSocialRevision(page, post, body, media, dir, candidates) {
-  if (!socialManifest || !(wantsSocial(post) || wantsDiscord(post))) return page;
+  if (!socialManifest || !wantsDiscord(post)) return page;
   try {
     const candidate = prepareSocial(post, localize(body, media), media, dir);
     candidates.push(candidate);

@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-29 (round 41) · Use one social sharing label (task 0018, ADR 0021)
+
+**Asked.** "Can we just have the same tag when positing on social media since it's the same thing?"
+
+**Changed.** A single `share: social` label opts an R&D article or Project into all enabled destinations. Use `share: discord` by itself for Amodeus only. Delivery remains tracked per discussion and channel.
+
+**Changed after the review.** Clarified that removing both labels, when present, stops future submissions.
+
+**Checked.** Mocked tests covered both article types, the Discord-only label, older Buffer manifests, and deduplication across label and revision changes. The live inventory showed only discussion #36, whose Discord revision matched its accepted delivery. Offline ran 296 tests (293 passed, two skipped, one todo), fixture ran 321 (320 passed, one todo), and live ran 311 (308 passed, two skipped, one todo). JavaScript totaled 19,671 bytes gzipped and the largest page about 142 KB.
+
 ## 2026-11-29 (round 40) · Open and brand the Studio community (task 0017, ADR 0021)
 
 **Asked.** "For the rules, use the ethics as defined in my website as a base. Website updates should be announcement only."

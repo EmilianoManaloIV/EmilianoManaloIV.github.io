@@ -41,7 +41,10 @@ const candidate = {
 };
 const cover = readFileSync(join(root, "assets", "img", "rd-social.jpg"));
 const articlePreview = readFileSync(join(import.meta.dirname, "fixtures", "article-preview.png"));
-candidate.revision = createHash("sha256").update(JSON.stringify(candidate)).update(cover).digest("hex");
+const sharedCandidate = { ...candidate, discord: true };
+for (const post of [candidate, sharedCandidate]) {
+  post.revision = createHash("sha256").update(JSON.stringify(post)).update(cover).digest("hex");
+}
 const linkedinSuffix = "\n\n" + candidate.url;
 const xSuffix = "\n" + candidate.url;
 const instagramSuffix = "\n\nRead it via the R&D link in my bio.";
@@ -216,7 +219,7 @@ test("only opted-in owner discussions announce and comment photos never supply c
   }
   content.discussions.find(({ number }) => number === 21).labels.nodes.push(galleryLabel);
   const { out, posts } = buildFixture(t, content);
-  assert.deepEqual(posts, [candidate], "untagged R&D and projects, tagged visitors, and the tagged guestbook are excluded");
+  assert.deepEqual(posts, [sharedCandidate], "untagged R&D and projects, tagged visitors, and the tagged guestbook are excluded");
   const untaggedProject = readFileSync(join(out, projectPath, "index.html"), "utf8");
   assert.doesNotMatch(untaggedProject, /social-revision/);
   assert.ok(!existsSync(join(out, "social.json")), "the manifest is outside the deployed site");
@@ -226,7 +229,7 @@ test("only opted-in owner discussions announce and comment photos never supply c
   assert.match(page, /alt="A visitor&#39;s PNG"/, "the eligible visitor image is displayed in the comments");
   assert.match(page, /<meta name="twitter:card" content="summary">/);
   assert.doesNotMatch(page, /<meta (?:property="og:image|name="twitter:image)/);
-  const mock = mockPublisher({ page });
+  const mock = mockPublisher({ post: sharedCandidate, page });
   assert.equal(await publishSocial(posts, env, mock), true);
 
   // Buffer's CreatePostInput, including asset alt text and Instagram feed metadata.
@@ -242,20 +245,20 @@ test("only opted-in owner discussions announce and comment photos never supply c
     assert.ok(Number.isFinite(Date.parse(claim.attemptedAt)));
     assert.equal(claim.channelId, channelId);
     assert.equal(claim.url, candidate.url);
-    assert.equal(claim.revision, candidate.revision);
+    assert.equal(claim.revision, sharedCandidate.revision);
     assert.equal(claim.status, "pending");
     assert.deepEqual(mock.states.at(-1)[channel], { ...claim, status: "accepted", bufferId: "buffer-" + channelId });
   }
 
   const callsBefore = mock.calls.length;
-  const renamed = { ...candidate, title: "Shader notes", url: SITE + "/rd/14-shader-notes/" };
+  const renamed = { ...sharedCandidate, title: "Shader notes", url: SITE + "/rd/14-shader-notes/" };
   assert.equal(await publishSocial([renamed], env, mock), true);
   assert.deepEqual(mock.calls.slice(callsBefore).map(({ method, url }) => [method, url]), [
     ["GET", `https://api.github.com/repos/${REPO}/contents/14.json?ref=${BRANCH}`],
   ], "renaming an accepted Discussion only reads its existing record");
 });
 
-test("the live build and publishers follow a project's paginated opt-in and gallery labels (tasks 0016, 0017)", async (t) => {
+test("the live build and publishers follow a project's paginated shared opt-in and gallery labels (tasks 0016, 0017, 0018)", async (t) => {
   const empty = { hasNextPage: false, endCursor: null };
   const labelPages = {
     "project-opt-in": {
@@ -263,9 +266,8 @@ test("the live build and publishers follow a project's paginated opt-in and gall
     },
     "project-gallery": {
       nodes: [galleryLabel, { name: "skill: Hidden skill on next label page" }],
-      pageInfo: { hasNextPage: true, endCursor: "project-discord" },
+      pageInfo: empty,
     },
-    "project-discord": { nodes: [discordLabel], pageInfo: empty },
   };
   const summary = "This sketch draws shapes orbiting a point.";
   const current = {
@@ -327,8 +329,7 @@ test("the live build and publishers follow a project's paginated opt-in and gall
   assert.equal(await publishDiscord(posts, discordEnv, discord), true);
   const discordCursors = discord.calls.filter(({ url }) => url === "https://api.github.com/graphql")
     .map(({ payload }) => payload.variables.after);
-  assert.deepEqual(discordCursors, [null, "project-opt-in", "project-gallery", "project-discord",
-    null, "project-opt-in", "project-gallery", "project-discord"]);
+  assert.deepEqual(discordCursors, [null, "project-opt-in", null, "project-opt-in"]);
   assert.deepEqual(discord.submissions.map(({ input }) => input.embeds), [[{
     title: post.title, url: projectUrl, color: 0x45e8a2, footer: { text: "Projects" }, description: summary,
   }]]);
@@ -373,16 +374,16 @@ function mockDiscord({ destination = studio, send = () => Response.json(discordM
   };
 }
 
-test("Discord-only, Buffer-only, and dual opt-ins preview independently (task 0017)", async (t) => {
+test("R&D and Projects share to Buffer and Discord with one label, and Discord previews dual labels once (task 0018)", async (t) => {
   const content = structuredClone(fixture);
-  const tags = new Map([[11, [discordLabel]], [24, [optInLabel, discordLabel]], [12, [discordLabel]],
+  const tags = new Map([[11, [discordLabel]], [21, [optInLabel]], [24, [optInLabel, discordLabel]], [12, [discordLabel]],
     [23, [discordLabel]], [3, [discordLabel]]]);
   for (const item of content.discussions) {
     if (tags.has(item.number)) item.labels = { nodes: tags.get(item.number) };
   }
   const { out, posts } = buildFixture(t, content);
   assert.deepEqual(posts.map(({ number, buffer, discord }) => [number, buffer, discord]).sort((a, b) => a[0] - b[0]), [
-    [11, false, true], [14, undefined, undefined], [24, undefined, true],
+    [11, false, true], [14, undefined, true], [21, undefined, true], [24, undefined, true],
   ]);
   for (const post of posts) {
     const page = readFileSync(join(out, new URL(post.url).pathname, "index.html"), "utf8");
@@ -392,16 +393,25 @@ test("Discord-only, Buffer-only, and dual opt-ins preview independently (task 00
   const mock = mockDiscord();
   assert.equal(await publishDiscord(posts, { ...discordEnv, DISCORD_PUBLISH: "false", SOCIAL_PUBLISH: "true" }, mock), true);
   assert.deepEqual(mock.reports.map(([{ number }, channel, status]) => [number, channel, status]).sort(), [
-    [11, "discord", "preview"], [24, "discord", "preview"],
+    [11, "discord", "preview"], [14, "discord", "preview"], [21, "discord", "preview"], [24, "discord", "preview"],
   ]);
   mock.reports.length = 0;
   assert.equal(await publishSocial(posts, { ...discordEnv, SOCIAL_PUBLISH: "false" }, mock), true);
   assert.deepEqual(mock.reports.map(([{ number }, channel, status]) => [number, channel, status]).sort(), [
     [14, "instagram", "preview"], [14, "linkedin", "preview"], [14, "x", "preview"],
+    [21, "instagram", "preview"], [21, "linkedin", "preview"], [21, "x", "preview"],
     [24, "instagram", "preview"], [24, "linkedin", "preview"], [24, "x", "preview"],
   ]);
   assert.equal(await publishSocial(posts.filter(({ number }) => number === 11), { ...discordEnv, SOCIAL_PUBLISH: "true" }, mock), true);
-  assert.equal(await publishDiscord(posts.filter(({ number }) => number === 14), discordEnv, mock), true);
+  assert.deepEqual(mock.calls, []);
+});
+
+test("pre-0018 Buffer manifests with no Discord opt-in are skipped by Discord (task 0018)", async () => {
+  const mock = mockDiscord({ post: candidate, current: discussion });
+  for (const enabled of ["false", "true"]) {
+    assert.equal(await publishDiscord([candidate], { ...discordEnv, DISCORD_PUBLISH: enabled }, mock), true);
+  }
+  assert.deepEqual(mock.reports, []);
   assert.deepEqual(mock.calls, []);
 });
 
@@ -477,7 +487,7 @@ test("Discord requires a successful production deployment, the current owner opt
     ["other branch", { GITHUB_REF: "refs/heads/preview" }, {}, /production workflow/],
     ["different owner", {}, { current: { ...discordDiscussion, author: { login: "someone-else" } } }, true],
     ["different category", {}, { current: { ...discordDiscussion, category: { name: "Guestbook" } } }, true],
-    ["Buffer label only", {}, { current: discussion }, true],
+    ["neither share label", {}, { current: { ...discordDiscussion, labels: { nodes: [galleryLabel] } } }, true],
     ["an updated Discussion", {}, { current: { ...discordDiscussion, updatedAt: "2026-11-29T19:00:00Z" } }, false],
     ["stale Pages revision", {}, { page: `<link rel="canonical" href="${discordPost.url}"><!-- social-revision: stale -->` }, false],
     ["wrong canonical URL", {}, { page: `<link rel="canonical" href="${SITE}/"><!-- social-revision: ${discordPost.revision} -->` }, false],
@@ -498,16 +508,61 @@ test("Discord requires a successful production deployment, the current owner opt
   }
 });
 
-test("Discord rechecks the opt-in after claiming the send (task 0017)", async () => {
-  let current = discordDiscussion;
-  const mock = mockDiscord({
-    loadCurrent: () => current,
-    onStateWrite: () => { current = discussion; },
-  });
-  assert.equal(await publishDiscord([discordPost], discordEnv, mock), true);
-  assert.ok(!mock.calls.some(({ url }) => url.startsWith("https://discord.com/")));
-  assert.deepEqual(mock.states.map(({ discord }) => discord.status), ["pending", "not_sent"]);
-  assert.equal(mock.states.at(-1).discord.reason, "discussion no longer eligible");
+test("Discord rechecks both share labels after claiming the send (tasks 0017, 0018)", async (t) => {
+  for (const [name, remaining] of [
+    ["shared label remains", [optInLabel]],
+    ["Discord alias remains", [discordLabel]],
+    ["both labels removed", []],
+  ]) {
+    await t.test(name, async () => {
+      const current = { ...discussion, labels: { nodes: [optInLabel, discordLabel] } };
+      const mock = mockDiscord({
+        current,
+        post: sharedCandidate,
+        onStateWrite: (state) => {
+          if (state.discord.status === "pending") current.labels.nodes = remaining;
+        },
+      });
+      assert.equal(await publishDiscord([sharedCandidate], discordEnv, mock), true);
+      assert.equal(mock.submissions.length, remaining.length);
+      assert.deepEqual(mock.states.map(({ discord }) => discord.status),
+        ["pending", remaining.length ? "accepted" : "not_sent"]);
+      if (!remaining.length) {
+        assert.ok(!mock.calls.some(({ url }) => url === webhook));
+        assert.equal(mock.states.at(-1).discord.reason, "discussion no longer eligible");
+      }
+    });
+  }
+});
+
+test("an accepted Discord announcement stays accepted after switching labels and editing the article (task 0018)", async (t) => {
+  const content = structuredClone(fixture);
+  const current = content.discussions.find(({ number }) => number === candidate.number);
+  const { out, posts: [post] } = buildFixture(t, content);
+  const pagePath = new URL(post.url).pathname;
+  let deployed = out;
+  const mock = mockDiscord({ post, current, page: () => readFileSync(join(deployed, pagePath, "index.html"), "utf8") });
+
+  assert.equal(await publishDiscord([post], discordEnv, mock), true);
+  assert.equal(mock.states.at(-1).discord.status, "accepted");
+
+  current.labels.nodes = [discordLabel];
+  current.bodyHTML += "<p>Updated shader notes.</p>";
+  current.updatedAt = "2026-11-29T19:00:00Z";
+  const { out: updatedOut, posts: [updated] } = buildFixture(t, content);
+  deployed = updatedOut;
+  assert.equal(updated.number, post.number);
+  assert.equal(updated.discord, true);
+  assert.equal(updated.buffer, false);
+  assert.notEqual(updated.revision, post.revision);
+
+  const before = mock.calls.length;
+  assert.equal(await publishDiscord([updated], discordEnv, mock), true);
+  assert.deepEqual(mock.calls.slice(before).map(({ method, url }) => [method, url]), [
+    ["GET", `https://api.github.com/repos/${REPO}/contents/${post.number}.json?ref=${BRANCH}`],
+  ]);
+  assert.equal(mock.submissions.length, 1);
+  assert.equal(mock.states.length, 2);
 });
 
 test("Discord refuses a webhook for another channel, guild, or webhook type (task 0017)", async (t) => {

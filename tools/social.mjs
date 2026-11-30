@@ -18,14 +18,13 @@ export const socialPath = (post) => post.kind === "project" ? projectPath(post) 
 const hasSharingLabel = (discussion, label) =>
   !!socialKind(discussion) && discussion.labels?.nodes?.some(({ name }) => name === label);
 export const wantsSocial = (discussion) => hasSharingLabel(discussion, SOCIAL_LABEL);
-export const wantsDiscord = (discussion) => hasSharingLabel(discussion, DISCORD_LABEL);
+export const wantsDiscord = (discussion) => wantsSocial(discussion) || hasSharingLabel(discussion, DISCORD_LABEL);
 export const wantsLinkedInGallery = (discussion) =>
   discussion.labels?.nodes?.some(({ name }) => name === LINKEDIN_GALLERY_LABEL) === true;
 
 export function socialCandidate(post, article, media, site) {
+  if (!wantsDiscord(post)) return null;
   const buffer = wantsSocial(post);
-  const discord = wantsDiscord(post);
-  if (!buffer && !discord) return null;
   // The localized article body contains only the author's images and their original alt text.
   const linkedinGallery = wantsLinkedInGallery(post);
   const selected = { linkedin: [], x: [], instagram: [] };
@@ -59,7 +58,7 @@ export function socialCandidate(post, article, media, site) {
     ...(Object.keys(images).length && { images }),
     ...(Object.keys(galleries).length && { galleries }),
     ...(linkedinGallery && { linkedinGallery }),
-    ...(discord && { discord: true }),
+    discord: true,
     ...(!buffer && { buffer: false }),
   };
 }

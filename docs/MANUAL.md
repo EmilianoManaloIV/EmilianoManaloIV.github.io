@@ -115,7 +115,8 @@ For posts that argue a view, rants included, open the discussion and pick the **
 ## Announce an R&D post on social media
 
 The `share: social` label opts one of your R&D articles or Projects write-ups into announcements
-on LinkedIn, X, and Instagram. LinkedIn and X link to the published write-up. A project's
+on LinkedIn, X, Instagram, and Studio Discord when those destinations are enabled.
+LinkedIn and X link to the published write-up. A project's
 `Link:` line supplies the demo or repository button on its page.
 To use a photo post on LinkedIn, add `share: linkedin-gallery` before or alongside `share: social`.
 The **Social announcements** workflow starts after Pages deploys. It uses the author's compatible
@@ -134,6 +135,8 @@ photos in article order, skipping duplicates and unavailable files. Put the phot
   to your bio before opting in a project. If no compatible project photo is reachable, the workflow
   reports **Waiting for project photo**. Adding one lets Instagram publish after the next deploy.
   R&D posts use the branded cover when no compatible photo is available.
+- **Discord** shows a short, clickable Amodeus card in `#website-updates`, with an image
+  when one qualifies. Use `share: discord` by itself for a Discord-only announcement.
 
 The workflow preview lists the format and selected photos. Published channels are tracked per
 article, so changing labels later does not resend an announcement.
@@ -156,15 +159,17 @@ Instagram bio prompt. The website displays the full article and its supported at
 3. Create the `social-publishing-state` branch from `main`. This branch tracks submissions. Keep it after
    merging feature branches. Apply the repository's `share: social` label to the R&D article or
    project you want to announce.
-4. Leave `SOCIAL_PUBLISH` unset or set it to `false`. Open the **Social announcements** run's **Summary** to review the
-   exact announcements and image. Once you're ready, set `SOCIAL_PUBLISH` to `true` and use **Run workflow**
-   on `main`, or wait for the scheduled run. Check the three channels in Buffer under **Sent**.
+4. Leave `SOCIAL_PUBLISH` unset or set it to `false` to preview Buffer. Leave `DISCORD_PUBLISH`
+   unset or `false` to preview Discord as well. Check the cards and images in the **Social announcements**
+   run summary. When you're ready for Buffer to send, set `SOCIAL_PUBLISH` to `true`, run **Test and deploy**
+   on `main`, and check the three channels in Buffer under **Sent**. Follow the [Studio setup](#announce-a-write-up-in-discord)
+   to enable Discord.
 
 ### Pause and recover
 
-Set `SOCIAL_PUBLISH` to `false` to return future runs to preview mode. Remove the label to stop subsequent
-submissions for that article. Manage announcements already submitted through Buffer or the destination
-platform. Editing or deleting the Discussion controls the website article.
+Set `SOCIAL_PUBLISH` to `false` to preview Buffer again, or set `DISCORD_PUBLISH` to `false` for Discord.
+Remove `share: social` and `share: discord` if present to stop all future submissions for that article. Manage announcements already
+submitted through Buffer or the destination platform. Editing or deleting the Discussion controls the website article.
 
 The `social-publishing-state` branch has one JSON file for each Discussion number. Check the recorded
 channel ID, time and article URL when looking up a submission. Each channel is
@@ -231,9 +236,9 @@ Studio's rules are based on the site's [ethics and professional practice referen
 
 ### Announce a write-up in Discord
 
-Apply `share: discord` to an R&D article or project. The deploy summary
-previews a mint-accented card with the title, short description, optional
-image, and write-up link. Apply `share: social` separately for Buffer.
+Apply `share: social` to include both Studio Discord and Buffer. Use `share: discord`
+by itself to share only to Studio. The deploy summary previews a mint-accented
+card with the title, short description, optional image, and write-up link.
 
 Set `DISCORD_WEBHOOK_URL` as a repository **Actions secret**. Leave
 `DISCORD_PUBLISH` unset or false while reviewing previews. Once ready,
