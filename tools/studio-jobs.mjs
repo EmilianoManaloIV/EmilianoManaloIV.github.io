@@ -3,6 +3,9 @@ import { pathToFileURL } from "node:url";
 const REPO = "EmilianoManaloIV/EmilianoManaloIV.github.io";
 const STATE_BRANCH = "social-publishing-state";
 const STATE_URL = `https://api.github.com/repos/${REPO}/contents/studio-jobs.json`;
+const DISCORD_API = "https://discord.com/api/v10";
+const AMODEUS = "1576862150499242056";
+const JOB_CHANNEL_PERMISSIONS = 3072n; // View Channel and Send Messages.
 const STUDIO_GUILD = "1576818387529637888";
 const MAX_JOBS = 5;
 const SUPPRESS_EMBEDS = 4;
@@ -17,8 +20,9 @@ const BOARDS = {
   absurdventures: "Absurd Ventures",
 };
 const FEEDS = {
-  software: { channel: "software-jobs", setting: "SOFTWARE", id: "1576835792121233548" },
-  technicalArt: { channel: "technical-art-jobs", setting: "TECHNICAL_ART", id: "1576835836706693140" },
+  // Only the two deleted webhook editions can be withdrawn for this cutover (task 0024).
+  software: { channel: "software-jobs", id: "1576835792121233548", replaceableMessageId: "1577023743870636167" },
+  technicalArt: { channel: "technical-art-jobs", id: "1576835836706693140", replaceableMessageId: "1577023756990152848" },
 };
 const LOCAL = /^(?:united states, )?(?:los angeles(?: county)?|hollywood|santa monica|culver city|burbank|glendale|pasadena|el segundo|long beach|playa vista|west hollywood|beverly hills|manhattan beach|sherman oaks|woodland hills|santa clarita|orange county|irvine|aliso viejo|anaheim|costa mesa|fullerton|huntington beach|laguna beach|lake forest|newport beach|santa ana|tustin)(?:, (?:ca|california|usa|united states))(?:, (?:usa|united states))?$/i;
 const US_REMOTE = /^(?:remote(?: based|\/flexible)?[ ,/-]+(?:u\.?s\.?a?\.?|united states)|remote \((?:u\.?s\.?a?\.?|united states)\)|(?:u\.?s\.?a?\.?|united states)[ ,/-]+remote(?: based)?)$/i;
@@ -133,25 +137,13 @@ async function jsonResponse(response, operation) {
   }
 }
 
-function liveDestinations(env) {
+function liveDiscordHeaders(env) {
   if (env.GITHUB_ACTIONS !== "true" || env.GITHUB_REPOSITORY !== REPO || env.GITHUB_REF !== "refs/heads/main") {
     throw new JobFeedError("Live Studio jobs require this repository's main workflow");
   }
   if (!env.GITHUB_TOKEN) throw new JobFeedError("GITHUB_TOKEN is required for Studio jobs state");
-  const destinations = {};
-  for (const [feed, { setting, id: channel }] of Object.entries(FEEDS)) {
-    const prefix = `STUDIO_JOBS_${setting}`;
-    const webhook = env[`${prefix}_WEBHOOK_URL`];
-    const match = /^https:\/\/discord\.com\/api\/webhooks\/(\d{17,20})\/[A-Za-z0-9_-]{30,}$/.exec(webhook ?? "");
-    if (!match) {
-      throw new JobFeedError(`Configure ${prefix}_WEBHOOK_URL`);
-    }
-    destinations[feed] = { webhook, id: match[1], channel };
-  }
-  if (destinations.software.id === destinations.technicalArt.id) {
-    throw new JobFeedError("Studio jobs require two distinct webhook destinations");
-  }
-  return destinations;
+  if (!env.DISCORD_BOT_TOKEN) throw new JobFeedError("Save the Amodeus token as DISCORD_BOT_TOKEN");
+  return { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
 }
 
 function parseState(file) {
@@ -167,6 +159,10 @@ function parseState(file) {
           entry.keys.some((key) => typeof key !== "string" || !keyPattern.test(key)) ||
           !["pending", "sent"].includes(entry.status) ||
           (entry.edition !== undefined && entry.edition !== CURRENT_EDITION) ||
+          (entry.withdrawnAt !== undefined && (entry.edition !== CURRENT_EDITION || entry.status !== "sent" ||
+            entry.channelId !== FEEDS[entry.feed].id || entry.messageId !== FEEDS[entry.feed].replaceableMessageId ||
+            typeof entry.withdrawnAt !== "string" ||
+            !(Date.parse(entry.withdrawnAt) >= Date.parse(entry.deliveredAt)))) ||
           typeof entry.claimedAt !== "string" || !Number.isFinite(Date.parse(entry.claimedAt)) ||
           (entry.status === "sent" && (!SNOWFLAKE.test(entry.messageId) ||
             !Number.isFinite(Date.parse(entry.deliveredAt)))))) throw new Error();
@@ -197,16 +193,31 @@ async function openState(request, token) {
   } };
 }
 
-async function checkDestination(request, { webhook, id, channel }) {
-  const info = await jsonResponse(await request(webhook, "Verify Discord webhook"), "Verify Discord webhook");
-  if (info?.type !== 1 || info.id !== id || info.guild_id !== STUDIO_GUILD || info.channel_id !== channel) {
-    throw new JobFeedError("Discord webhook does not match the configured Studio destination");
+async function checkBot(request, headers) {
+  const operation = "Verify Amodeus identity";
+  const bot = await jsonResponse(await request(DISCORD_API + "/users/@me", operation, { headers }), operation);
+  if (bot?.id !== AMODEUS || bot.bot !== true) throw new JobFeedError("Discord token does not belong to Amodeus");
+}
+
+async function checkDestination(request, headers, channel) {
+  const operation = "Verify Discord job channel";
+  const info = await jsonResponse(await request(DISCORD_API + "/channels/" + channel, operation, { headers }), operation);
+  if (info?.id !== channel || info.guild_id !== STUDIO_GUILD || info.type !== 0) {
+    throw new JobFeedError("Discord channel does not match the configured Studio destination");
+  }
+  const override = Array.isArray(info.permission_overwrites) &&
+    info.permission_overwrites.find((entry) => entry?.type === 1 && entry.id === AMODEUS);
+  if (!override || typeof override.allow !== "string" || !/^\d+$/.test(override.allow) ||
+      (BigInt(override.allow) & JOB_CHANNEL_PERMISSIONS) !== JOB_CHANNEL_PERMISSIONS ||
+      typeof override.deny !== "string" || !/^\d+$/.test(override.deny) ||
+      (BigInt(override.deny) & JOB_CHANNEL_PERMISSIONS) !== 0n) {
+    throw new JobFeedError("Amodeus requires View Channel and Send Messages in this job channel");
   }
 }
 
-async function sendDigest(request, destination, content) {
-  const message = await jsonResponse(await request(destination.webhook + "?wait=true", "Send Discord digest", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+async function sendDigest(request, headers, channel, content) {
+  const message = await jsonResponse(await request(DISCORD_API + "/channels/" + channel + "/messages", "Send Discord digest", {
+    method: "POST", headers,
     body: JSON.stringify({ content, allowed_mentions: { parse: [] }, flags: SUPPRESS_EMBEDS }),
   }), "Send Discord digest");
   if (typeof message?.id !== "string" || !SNOWFLAKE.test(message.id) ||
@@ -215,7 +226,8 @@ async function sendDigest(request, destination, content) {
     throw new JobFeedError("Discord did not return a valid digest receipt");
   }
   return { messageId: message.id, deliveredChannelId: message.channel_id,
-    deliveredAt: new Date(message.timestamp).toISOString() };
+    deliveredAt: new Date(message.timestamp).toISOString(),
+    verifiedAuthor: message.author?.id === AMODEUS && message.author.bot === true && !message.webhook_id };
 }
 
 // Preview only reads the public boards. The request and report hooks support isolated tests.
@@ -225,7 +237,7 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
   if (live && current && env.GITHUB_EVENT_NAME !== "workflow_dispatch") {
     throw new JobFeedError("The current-openings edition requires a manually dispatched workflow");
   }
-  const destinations = live ? liveDestinations(env) : null;
+  const discordHeaders = live ? liveDiscordHeaders(env) : null;
   const request = http(fetch);
   const snapshots = [];
   let ok = true;
@@ -254,6 +266,7 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
     return false;
   }
 
+  await checkBot(request, discordHeaders);
   const { state, save } = await openState(request, env.GITHUB_TOKEN);
   const unseeded = snapshots.filter(({ board }) => !Object.hasOwn(state.baselines, board));
   if (unseeded.length) {
@@ -264,15 +277,15 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
 
   const pending = state.deliveries.filter((entry) => entry.status === "pending").length;
   if (pending) report(`Studio jobs: ${pending} pending digest(s) require manual reconciliation`);
-  const seen = new Set(state.deliveries.flatMap((entry) => entry.keys));
-  // Current openings may predate setup, but any earlier delivery claim still counts.
+  const seen = new Set(state.deliveries.filter((entry) => !current || !entry.withdrawnAt).flatMap((entry) => entry.keys));
+  // The owner can mark a deleted current digest withdrawn. It still counts in regular runs and in the daily cap.
   if (!current) {
     for (const [board, ids] of Object.entries(state.baselines)) {
       for (const id of ids) seen.add(`${board}:${id}`);
     }
   }
   const eligible = snapshots.flatMap(({ jobs }) => jobs).filter(({ key }) => !seen.has(key));
-  for (const [feed, { channel }] of Object.entries(FEEDS)) {
+  for (const [feed, { channel, id: channelId }] of Object.entries(FEEDS)) {
     const claimedAt = now().toISOString();
     const today = claimedAt.slice(0, 10);
     const sent = state.deliveries.filter((entry) => entry.feed === feed);
@@ -281,7 +294,7 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
       ok = false;
       continue;
     }
-    if (current && sent.some((entry) => entry.edition === CURRENT_EDITION)) {
+    if (current && sent.some((entry) => entry.edition === CURRENT_EDITION && !entry.withdrawnAt)) {
       report(`#${channel}: current-openings digest already sent`);
       continue;
     }
@@ -295,21 +308,20 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
       continue;
     }
 
-    const destination = destinations[feed];
     try {
-      await checkDestination(request, destination);
+      await checkDestination(request, discordHeaders, channelId);
     } catch (error) {
       report(`#${channel}: ${error instanceof JobFeedError ? error.message : "destination unverified"}`);
       ok = false;
       continue;
     }
 
-    const claim = { feed, keys, channelId: destination.channel, claimedAt, status: "pending" };
+    const claim = { feed, keys, channelId, claimedAt, status: "pending" };
     if (current) claim.edition = CURRENT_EDITION;
     state.deliveries.push(claim);
     await save(`Claim Studio digest for ${channel}`);
     try {
-      await checkDestination(request, destination);
+      await checkDestination(request, discordHeaders, channelId);
     } catch (error) {
       state.deliveries.pop();
       await save(`Release unsent Studio digest for ${channel}`);
@@ -318,13 +330,19 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
       continue;
     }
     try {
-      const receipt = await sendDigest(request, destination, content);
+      const receipt = await sendDigest(request, discordHeaders, channelId, content);
       claim.messageId = receipt.messageId;
       claim.deliveredAt = receipt.deliveredAt;
-      if (receipt.deliveredChannelId !== destination.channel) {
+      if (receipt.deliveredChannelId !== channelId) {
         claim.deliveredChannelId = receipt.deliveredChannelId;
         await save(`Record mismatched Studio digest receipt for ${channel}`);
         report(`#${channel}: claim remains pending. Discord returned a different channel`);
+        ok = false;
+        continue;
+      }
+      if (!receipt.verifiedAuthor) {
+        await save(`Record unverified Studio digest author for ${channel}`);
+        report(`#${channel}: claim remains pending. Discord did not confirm Amodeus as the sender`);
         ok = false;
         continue;
       }

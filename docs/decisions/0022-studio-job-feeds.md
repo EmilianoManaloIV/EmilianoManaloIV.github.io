@@ -51,3 +51,17 @@ channel. An ambiguous submission uses the existing pending-claim recovery.
 Require every board to respond before a live current-openings dispatch can
 claim an edition. Scheduled runs still baseline newly added boards and
 deliver newly listed positions.
+
+## Amendment (task 0024)
+
+Use the installed Amodeus bot to send both job digests over the Discord
+message API. Reuse the existing Actions bot secret and grant View Channel
+and Send Messages to the bot in the two job channels. Preview stays
+credential-free. Confirm the bot identity, guild and destination before
+posting and the returned author and channel before recording delivery.
+
+The existing ledger, caps and scheduling rules apply across the cutover.
+A one-time replacement after the owner deletes the two webhook messages
+requires an explicit repair of only those receipts and retains their
+audit history. [Discord message API](https://docs.discord.com/developers/resources/message#create-message)
+[Discord channel permissions](https://docs.discord.com/developers/topics/permissions#permission-overwrites)
