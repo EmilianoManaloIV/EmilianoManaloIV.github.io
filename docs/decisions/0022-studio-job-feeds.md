@@ -35,3 +35,19 @@ employers. [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html)
 
 Add or remove boards in source control. An owner can preview before enabling
 delivery. An uncertain delivery remains pending for manual reconciliation.
+
+## Amendment (2026-11-30, task 0023)
+
+Add the official [Scopely](https://job-boards.greenhouse.io/scopely),
+[Crystal Dynamics](https://job-boards.greenhouse.io/crystaldynamics/) and
+[Absurd Ventures](https://job-boards.greenhouse.io/absurdventures) boards.
+Include technical game design, VFX, pipeline engineering and data science
+roles within LA/OC and explicitly U.S. remote listings.
+
+Add a manual current-openings edition to give each channel a sample of jobs
+already open. Its claims share the existing ledger, per-channel daily cap
+and duplicate protection. A completed edition cannot repeat for that
+channel. An ambiguous submission uses the existing pending-claim recovery.
+Require every board to respond before a live current-openings dispatch can
+claim an edition. Scheduled runs still baseline newly added boards and
+deliver newly listed positions.

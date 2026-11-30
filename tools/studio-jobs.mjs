@@ -6,20 +6,26 @@ const STATE_URL = `https://api.github.com/repos/${REPO}/contents/studio-jobs.jso
 const STUDIO_GUILD = "1576818387529637888";
 const MAX_JOBS = 5;
 const SUPPRESS_EMBEDS = 4;
+const CURRENT_EDITION = "current-openings";
 
 const BOARDS = {
   riotgames: "Riot Games",
   naughtydog: "Naughty Dog",
   sonyinteractiveentertainmentglobal: "Sony Interactive Entertainment",
+  scopely: "Scopely",
+  crystaldynamics: "Crystal Dynamics",
+  absurdventures: "Absurd Ventures",
 };
 const FEEDS = {
   software: { channel: "software-jobs", setting: "SOFTWARE", id: "1576835792121233548" },
   technicalArt: { channel: "technical-art-jobs", setting: "TECHNICAL_ART", id: "1576835836706693140" },
 };
 const LOCAL = /^(?:united states, )?(?:los angeles(?: county)?|hollywood|santa monica|culver city|burbank|glendale|pasadena|el segundo|long beach|playa vista|west hollywood|beverly hills|manhattan beach|sherman oaks|woodland hills|santa clarita|orange county|irvine|aliso viejo|anaheim|costa mesa|fullerton|huntington beach|laguna beach|lake forest|newport beach|santa ana|tustin)(?:, (?:ca|california|usa|united states))(?:, (?:usa|united states))?$/i;
-const US_REMOTE = /^(?:remote(?: based)?[ ,/-]+(?:u\.?s\.?a?\.?|united states)|remote \((?:u\.?s\.?a?\.?|united states)\)|(?:u\.?s\.?a?\.?|united states)[ ,/-]+remote(?: based)?)$/i;
-const TECHNICAL_ART = /\b(?:tech(?:nical)? (?:artists?|art interns?(?:hips)?|animators?)|(?:rigging|shader|pipeline) artists?|(?:rigging|pipeline) (?:td|technical directors?))\b/i;
-const SOFTWARE = /\b(?:(?:software(?: development)?|data|machine learning|anti[- ]cheat|gameplay|graphics|rendering|engine|tools|backend|back[- ]end|frontend|front[- ]end|full[- ]stack|firmware|application security|software security|site reliability|devops) (?:engineer(?:s|ing)?|developers?|programmers?)|(?:game|gameplay|graphics|rendering|tools|engine) programmers?|sdet)\b/i;
+const US_REMOTE = /^(?:remote(?: based|\/flexible)?[ ,/-]+(?:u\.?s\.?a?\.?|united states)|remote \((?:u\.?s\.?a?\.?|united states)\)|(?:u\.?s\.?a?\.?|united states)[ ,/-]+remote(?: based)?)$/i;
+const TECHNICAL_ART = /\b(?:tech(?:nical)? (?:artists?|art interns?(?:hips)?|animators?)|(?:rigging|shader|pipeline) artists?|(?:rigging|pipeline) (?:td|technical directors?)|technical (?:game )?(?:designers?|design interns?)|game designers?, technical)\b/i;
+const VFX = /\b(?:vfx|visual effects) (?:artists?|artist interns?|interns?)\b/i;
+const SCREEN_PRODUCTION = /\b(?:feature films?|animated (?:films?|series|features?)|television|tv|live[- ]action)\b/i;
+const SOFTWARE = /\b(?:(?:software(?: development)?|data|machine learning|anti[- ]cheat|gameplay|graphics|rendering|engine|tools|pipeline(?: tools)?|backend|back[- ]end|frontend|front[- ]end|full[- ]stack|firmware|application security|software security|site reliability|devops) (?:engineer(?:s|ing)?|developers?|programmers?)|(?:game|gameplay|graphics|rendering|tools|engine) programmers?|data scientists?|data science interns?|engineers?, game systems|sdet)\b/i;
 const EARLY = /\b(?:interns?(?:hips)?|junior|jr\.?|associate|entry[- ]level|early[- ]career|new[- ]grad(?:uate)?s?|graduate engineer|(?:engineer|developer|programmer|artist) i)\b/i;
 const SENIOR = /\b(?:senior|sr\.?|lead|staff|principal|(?:engineer|developer|programmer|artist) (?:iii|iv|v))\b/i;
 const SNOWFLAKE = /^\d{17,20}$/;
@@ -28,11 +34,14 @@ const SHA = /^[a-f0-9]{40}$/;
 class JobFeedError extends Error {}
 
 // Trust only the location label and role title supplied by the board (task 0020).
-function category(title, location) {
+function category(board, title, location) {
   const locations = location.replace(/[–—]/g, "-").split(";").map((part) => part.trim());
-  if (!locations.some((part) => part === "Los Angeles" || LOCAL.test(part) || US_REMOTE.test(part))) return null;
+  if (!locations.some((part) => part === "Los Angeles" ||
+    (board === "absurdventures" && part === "Santa Monica") ||
+    LOCAL.test(board === "scopely" ? part.replace(/^US - /i, "") : part) ||
+    US_REMOTE.test(part))) return null;
   if (/\b(?:manager|vice president|head of|chief|recruiter|producer|coordinator|talent acquisition)\b/i.test(title)) return null;
-  if (TECHNICAL_ART.test(title)) return "technicalArt";
+  if (TECHNICAL_ART.test(title) || (VFX.test(title) && !SCREEN_PRODUCTION.test(title))) return "technicalArt";
   if (SOFTWARE.test(title) && !/\bdirector\b/i.test(title)) return "software";
   return null;
 }
@@ -45,7 +54,8 @@ function officialLink(board, id, value) {
     return board === "riotgames" ? value : null;
   }
   for (const host of ["job-boards.greenhouse.io", "boards.greenhouse.io"]) {
-    if (value === `https://${host}${greenhouse}`) return value;
+    const url = `https://${host}${greenhouse}`;
+    if (value === url || value === `${url}?gh_jid=${id}`) return url;
   }
   return null;
 }
@@ -71,7 +81,7 @@ function boardSnapshot(board, data) {
     ids.add(job.internal_job_id);
     const title = cleanText(job.title);
     const location = cleanText(job.location.name);
-    const feed = category(title, location);
+    const feed = category(board, title, location);
     const url = officialLink(board, job.id, job.absolute_url);
     if (!feed || !url || jobs.has(job.internal_job_id)) continue;
     const priority = SENIOR.test(title) ? 2 : EARLY.test(title) ? 0 : 1;
@@ -88,8 +98,9 @@ function markdown(text, limit) {
   return clipped.replace(/[\\`*_~|<>\[\]]/g, "\\$&");
 }
 
-function digest(feed, jobs) {
-  let content = `New Studio openings · #${FEEDS[feed].channel}`;
+function digest(feed, jobs, current) {
+  const heading = current ? "Currently open in Studio" : "New Studio openings";
+  let content = `${heading} · #${FEEDS[feed].channel}`;
   const keys = [];
   // Stable sort preserves source order within each career level.
   for (const job of jobs.filter((job) => job.feed === feed).sort((a, b) => a.priority - b.priority)) {
@@ -155,6 +166,7 @@ function parseState(file) {
           !Object.hasOwn(FEEDS, entry.feed) || !Array.isArray(entry.keys) || !entry.keys.length ||
           entry.keys.some((key) => typeof key !== "string" || !keyPattern.test(key)) ||
           !["pending", "sent"].includes(entry.status) ||
+          (entry.edition !== undefined && entry.edition !== CURRENT_EDITION) ||
           typeof entry.claimedAt !== "string" || !Number.isFinite(Date.parse(entry.claimedAt)) ||
           (entry.status === "sent" && (!SNOWFLAKE.test(entry.messageId) ||
             !Number.isFinite(Date.parse(entry.deliveredAt)))))) throw new Error();
@@ -209,6 +221,10 @@ async function sendDigest(request, destination, content) {
 // Preview only reads the public boards. The request and report hooks support isolated tests.
 export async function runStudioJobs(env, { fetch = globalThis.fetch, report = console.log, now = () => new Date() } = {}) {
   const live = env.STUDIO_JOBS_PUBLISH === "true";
+  const current = env.STUDIO_JOBS_CURRENT_OPENINGS === "true";
+  if (live && current && env.GITHUB_EVENT_NAME !== "workflow_dispatch") {
+    throw new JobFeedError("The current-openings edition requires a manually dispatched workflow");
+  }
   const destinations = live ? liveDestinations(env) : null;
   const request = http(fetch);
   const snapshots = [];
@@ -227,10 +243,15 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
 
   if (!live) {
     for (const [feed, { channel }] of Object.entries(FEEDS)) {
-      const { keys, content } = digest(feed, snapshots.flatMap((snapshot) => snapshot.jobs));
+      const { keys, content } = digest(feed, snapshots.flatMap((snapshot) => snapshot.jobs), current);
       report(keys.length ? `Preview · ${content}` : `Preview · #${channel}: no matching jobs`);
     }
     return ok;
+  }
+
+  if (current && !ok) {
+    report("Studio jobs: the current-openings edition requires a complete snapshot");
+    return false;
   }
 
   const { state, save } = await openState(request, env.GITHUB_TOKEN);
@@ -244,8 +265,11 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
   const pending = state.deliveries.filter((entry) => entry.status === "pending").length;
   if (pending) report(`Studio jobs: ${pending} pending digest(s) require manual reconciliation`);
   const seen = new Set(state.deliveries.flatMap((entry) => entry.keys));
-  for (const [board, ids] of Object.entries(state.baselines)) {
-    for (const id of ids) seen.add(`${board}:${id}`);
+  // Current openings may predate setup, but any earlier delivery claim still counts.
+  if (!current) {
+    for (const [board, ids] of Object.entries(state.baselines)) {
+      for (const id of ids) seen.add(`${board}:${id}`);
+    }
   }
   const eligible = snapshots.flatMap(({ jobs }) => jobs).filter(({ key }) => !seen.has(key));
   for (const [feed, { channel }] of Object.entries(FEEDS)) {
@@ -257,13 +281,17 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
       ok = false;
       continue;
     }
+    if (current && sent.some((entry) => entry.edition === CURRENT_EDITION)) {
+      report(`#${channel}: current-openings digest already sent`);
+      continue;
+    }
     if (sent.some((entry) => entry.deliveredAt.slice(0, 10) === today)) {
       report(`#${channel}: daily digest already sent`);
       continue;
     }
-    const { keys, content } = digest(feed, eligible);
+    const { keys, content } = digest(feed, eligible, current);
     if (!keys.length) {
-      report(`#${channel}: no new matching jobs`);
+      report(`#${channel}: ${current ? "no matching open jobs" : "no new matching jobs"}`);
       continue;
     }
 
@@ -277,6 +305,7 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
     }
 
     const claim = { feed, keys, channelId: destination.channel, claimedAt, status: "pending" };
+    if (current) claim.edition = CURRENT_EDITION;
     state.deliveries.push(claim);
     await save(`Claim Studio digest for ${channel}`);
     try {
