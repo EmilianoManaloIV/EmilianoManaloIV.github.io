@@ -293,10 +293,11 @@ Pipeline engineering and data science go to the software feed. The filter uses
 the location field on each board. A listing marked only "United States" can be
 omitted even if its full description mentions remote or local work.
 
-When you are ready to publish, create one incoming webhook in each channel.
-Save the URLs as repository Actions secrets `STUDIO_JOBS_SOFTWARE_WEBHOOK_URL`
-for `#software-jobs` and `STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL` for
-`#technical-art-jobs`. Set the Actions variable `STUDIO_JOBS_PUBLISH` to `true`
+To publish as Amodeus, use the existing repository Actions secret
+`DISCORD_BOT_TOKEN`. In **Edit Channel → Permissions**, add a member-specific
+override for Amodeus in both `#software-jobs` and `#technical-art-jobs`. Allow
+**View Channel** and **Send Messages** in each channel. Set the Actions variable
+`STUDIO_JOBS_PUBLISH` to `true`
 and run **Studio job feeds** on `main`. The first successful read of each employer
 board records its existing listings. Later runs post at most one digest per
 channel per UTC day and suppress all mentions. Remove the variable to return to preview.
@@ -306,11 +307,15 @@ To publish the one-time digest of jobs already open, choose **Actions → Studio
 The workflow keeps `studio-jobs.json` on `social-publishing-state`. Pause
 publishing before editing a pending claim. The affected feed stays paused while
 its delivery is unresolved. If a receipt includes a different
-channel and message ID, check there. For a missing receipt, verify the webhook
-history and possible destinations as well as the intended channel before
-clearing a claim. If delivery is confirmed, keep the claim and record `status`
+channel and message ID, check there. For a missing receipt, review the intended
+channel for the digest. If the claim predates the Amodeus cutover or the sender
+is unknown, also check the old webhook and its possible destinations. If delivery is confirmed, keep the claim and record `status`
 as `sent`, the Discord `messageId`, and `deliveredAt` as an ISO UTC timestamp.
-Leave an uncertain delivery pending.
+Leave an uncertain delivery pending. As part of the Amodeus cutover, only the
+two original webhook receipts noted in task 0024 can be withdrawn. Retain each
+entry and record the confirmed withdrawal time in `withdrawnAt` as an ISO UTC timestamp. Run the
+current-openings option after the original delivery day in UTC. The withdrawn
+receipt still counts in the daily cap and regular jobs deduplication.
 Restore the state file from its history before resuming if it ever goes missing.
 
 ## Add a project

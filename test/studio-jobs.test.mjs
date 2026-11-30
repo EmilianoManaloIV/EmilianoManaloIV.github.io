@@ -5,6 +5,9 @@ import { runStudioJobs } from "../tools/studio-jobs.mjs";
 const repo = "EmilianoManaloIV/EmilianoManaloIV.github.io";
 const stateURL = `https://api.github.com/repos/${repo}/contents/studio-jobs.json`;
 const stateBranch = "social-publishing-state";
+const discordAPI = "https://discord.com/api/v10";
+const amodeusId = "1576862150499242056";
+const otherId = "444444444444444444";
 const guildId = "1576818387529637888";
 const riot = "riotgames";
 const naughtyDog = "naughtydog";
@@ -15,18 +18,12 @@ const absurdVentures = "absurdventures";
 const boards = [riot, naughtyDog, sony, scopely, crystalDynamics, absurdVentures];
 const boardReads = boards.map((board) => `board:${board}`);
 const githubToken = "fake-studio-jobs-github-token";
-const software = {
-  id: "111111111111111111",
-  channelId: "1576835792121233548",
-  token: "fake_software_webhook_token_for_tests",
-};
-const technicalArt = {
-  id: "222222222222222222",
-  channelId: "1576835836706693140",
-  token: "fake_technical_art_webhook_token_for_tests",
-};
+const discordToken = "fake-amodeus-token";
+const software = { channelId: "1576835792121233548" };
+const technicalArt = { channelId: "1576835836706693140" };
 const destinations = { software, technicalArt };
-const webhook = ({ id, token }) => `https://discord.com/api/webhooks/${id}/${token}`;
+const amodeus = { id: amodeusId, bot: true };
+const jobChannelOverwrite = { id: amodeusId, type: 1, allow: "3072", deny: "0" };
 const liveEnv = {
   GITHUB_ACTIONS: "true",
   GITHUB_REPOSITORY: repo,
@@ -34,8 +31,7 @@ const liveEnv = {
   GITHUB_EVENT_NAME: "schedule",
   GITHUB_TOKEN: githubToken,
   STUDIO_JOBS_PUBLISH: "true",
-  STUDIO_JOBS_SOFTWARE_WEBHOOK_URL: webhook(software),
-  STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL: webhook(technicalArt),
+  DISCORD_BOT_TOKEN: discordToken,
 };
 const currentEnv = {
   ...liveEnv,
@@ -56,8 +52,8 @@ const legacyState = {
     claimedAt: "2026-11-28T16:23:00.000Z", status: "sent", messageId, deliveredAt: "2026-11-28T16:23:01.000Z",
   }],
 };
-const confirmed = ({ channelId }, date = new Date("2026-11-29T16:23:00Z")) =>
-  Response.json({ id: messageId, channel_id: channelId, timestamp: date.toISOString() });
+const confirmed = ({ channelId }, date = new Date("2026-11-29T16:23:00Z"), overrides = {}) =>
+  Response.json({ id: messageId, channel_id: channelId, timestamp: date.toISOString(), author: amodeus, ...overrides });
 const snapshot = (jobs) => ({ jobs, meta: { total: jobs.length } });
 const boardURL = (board) => `https://boards-api.greenhouse.io/v1/boards/${board}/jobs`;
 const encode = (state) => Buffer.from(JSON.stringify(state)).toString("base64");
@@ -70,7 +66,7 @@ function job(board, id, title, location = "Los Angeles, CA") {
 }
 
 function publisher(t, {
-  listings = {}, seeded = false, initialState = seeded ? seededState : null, metadata = {}, submit = confirmed, conflictAt,
+  listings = {}, seeded = false, initialState = seeded ? seededState : null, identity = amodeus, metadata = {}, submit = confirmed, conflictAt,
 } = {}) {
   let state = structuredClone(initialState);
   let revision = Number(state !== null);
@@ -121,17 +117,24 @@ function publisher(t, {
       return Response.json({ content: { sha: sha() } }, { status: revision === 1 ? 201 : 200 });
     }
 
+    if (url.startsWith(discordAPI + "/") && options.headers?.Authorization !== "Bot " + discordToken) {
+      unexpected("Incorrect Discord bot authorization");
+    }
+    if (url === discordAPI + "/users/@me" && method === "GET") {
+      requests.push("verify:bot");
+      return Response.json(identity);
+    }
     for (const [feed, destination] of Object.entries(destinations)) {
-      const endpoint = webhook(destination);
+      const endpoint = discordAPI + "/channels/" + destination.channelId;
       if (url === endpoint && method === "GET") {
-        requests.push(`verify:${feed}`);
+        requests.push("verify:" + feed);
         return Response.json({
-          type: 1, id: destination.id, guild_id: guildId, channel_id: destination.channelId,
+          type: 0, id: destination.channelId, guild_id: guildId, permission_overwrites: [jobChannelOverwrite],
           ...(typeof metadata[feed] === "function" ? metadata[feed]() : metadata[feed]),
         });
       }
-      if (url === `${endpoint}?wait=true` && method === "POST") {
-        requests.push(`post:${feed}`);
+      if (url === endpoint + "/messages" && method === "POST") {
+        requests.push("post:" + feed);
         posts.push({ feed, payload: JSON.parse(options.body), claims: structuredClone(state?.deliveries) });
         return submit(destination, date);
       }
@@ -247,7 +250,7 @@ test("first live run seeds complete boards, including empty ones, and seeds reco
   });
   assert.equal(mock.writes.length, 1);
   assert.equal(mock.writes[0].sha, undefined);
-  assert.deepEqual(mock.requests.slice(boardReads.length), ["state:GET", "state:PUT"]);
+  assert.deepEqual(mock.requests.slice(boardReads.length), ["verify:bot", "state:GET", "state:PUT"]);
   assert.match(mock.reports.join("\n"), /Naughty Dog: incomplete Greenhouse response/);
 
   listings[riot] = snapshot([existing, { ...reclassified, title: "Associate Software Engineer" }]);
@@ -262,11 +265,11 @@ test("first live run seeds complete boards, including empty ones, and seeds reco
   assert.deepEqual(mock.state.deliveries.map(({ keys }) => keys), [[`${sony}:1`]]);
   assert.deepEqual(mock.requests.slice(requestCount), [
     ...boardReads,
-    "state:GET", "state:PUT", "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT",
+    "verify:bot", "state:GET", "state:PUT", "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT",
   ]);
 });
 
-test("live runs send one bounded digest per channel with mentions disabled and skip previously sent job IDs (task 0020)", async (t) => {
+test("Amodeus sends one bounded digest per channel with mentions disabled and skips previously sent job IDs (tasks 0020 and 0024)", async (t) => {
   const junior = job(riot, 1, "Junior Software Engineer @everyone https://example.invalid/apply scam.invalid");
   const listings = {
     [riot]: snapshot([
@@ -279,7 +282,7 @@ test("live runs send one bounded digest per channel with mentions disabled and s
   const mock = publisher(t, { listings, seeded: true });
   assert.equal(await mock.run(), true);
   assert.deepEqual(mock.requests.slice(boardReads.length), [
-    "state:GET", "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT",
+    "verify:bot", "state:GET", "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT",
     "verify:technicalArt", "state:PUT", "verify:technicalArt", "post:technicalArt", "state:PUT",
   ]);
   assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software", "technicalArt"]);
@@ -306,7 +309,7 @@ test("live runs send one bounded digest per channel with mentions disabled and s
   assert.deepEqual(mock.state.deliveries.at(-1).keys, [`${riot}:2`]);
   const requestCount = mock.requests.length;
   assert.equal(await mock.run(), true);
-  assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "state:GET"]);
+  assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "verify:bot", "state:GET"]);
 });
 
 test("one daily digest uses the UTC date Discord delivered it (task 0020)", async (t) => {
@@ -342,14 +345,45 @@ test("reposted job variations share one opening while a new eligible location ca
   assert.match(mock.posts[1].payload.content, /jobs\/4>/);
 });
 
-test("a webhook in the wrong guild or channel cannot claim or send jobs (task 0020)", async (t) => {
-  for (const [description, metadata, overrides] of [
-    ["wrong guild", { guild_id: "444444444444444444" }],
-    ["wrong channel", { channel_id: technicalArt.channelId }],
-    ["former channel setting cannot override the pinned channel", { channel_id: technicalArt.channelId }, {
+test("live delivery requires the Amodeus token before any request (task 0024)", async (t) => {
+  const mock = publisher(t);
+  const { DISCORD_BOT_TOKEN: _token, ...missingToken } = liveEnv;
+  await assert.rejects(mock.run(missingToken), /DISCORD_BOT_TOKEN/);
+  assert.deepEqual(mock.requests, []);
+});
+
+test("a token for a different Discord identity cannot reach the ledger or job channels (task 0024)", async (t) => {
+  for (const [description, identity] of [
+    ["another bot named Amodeus", { id: otherId, bot: true, username: "Amodeus" }],
+    ["account without the bot flag", { id: amodeusId, bot: false }],
+  ]) {
+    await t.test(description, async (t) => {
+      const mock = publisher(t, {
+        identity, seeded: true, listings: { [riot]: snapshot([job(riot, 1, "Gameplay Engineer")]) },
+      });
+      await assert.rejects(mock.run(), /Discord token does not belong to Amodeus/);
+      assert.deepEqual(mock.requests, [...boardReads, "verify:bot"]);
+      assert.deepEqual(mock.state, seededState);
+    });
+  }
+});
+
+test("only the pinned Studio text channel with Amodeus's member permissions can claim jobs (task 0024)", async (t) => {
+  const destinationError = /does not match the configured Studio destination/;
+  const permissionError = /requires View Channel and Send Messages/;
+  for (const [description, metadata, error, overrides] of [
+    ["wrong guild", { guild_id: otherId }, destinationError],
+    ["wrong channel", { id: technicalArt.channelId }, destinationError],
+    ["wrong channel type", { type: 2 }, destinationError],
+    ["former channel setting cannot override the pinned channel", { id: technicalArt.channelId }, destinationError, {
       STUDIO_JOBS_SOFTWARE_CHANNEL_ID: technicalArt.channelId,
     }],
-    ["wrong webhook ID", { id: technicalArt.id }],
+    ["missing overwrite", { permission_overwrites: [] }, permissionError],
+    ["overwrite for another member", { permission_overwrites: [{ ...jobChannelOverwrite, id: otherId }] }, permissionError],
+    ["role overwrite", { permission_overwrites: [{ ...jobChannelOverwrite, type: 0 }] }, permissionError],
+    ["missing View Channel", { permission_overwrites: [{ ...jobChannelOverwrite, allow: "2048" }] }, permissionError],
+    ["missing Send Messages", { permission_overwrites: [{ ...jobChannelOverwrite, allow: "1024" }] }, permissionError],
+    ["explicitly denied Send Messages", { permission_overwrites: [{ ...jobChannelOverwrite, deny: "2048" }] }, permissionError],
   ]) {
     await t.test(description, async (t) => {
       const mock = publisher(t, {
@@ -358,55 +392,70 @@ test("a webhook in the wrong guild or channel cannot claim or send jobs (task 00
         metadata: { software: metadata },
       });
       assert.equal(await mock.run({ ...liveEnv, ...overrides }), false);
-      assert.deepEqual(mock.requests.slice(boardReads.length), ["state:GET", "verify:software"]);
-      assert.deepEqual(mock.state.deliveries, []);
-      assert.match(mock.reports.join("\n"), /software-jobs: .*does not match the configured Studio destination/);
+      assert.deepEqual(mock.requests.slice(boardReads.length), ["verify:bot", "state:GET", "verify:software"]);
+      assert.deepEqual(mock.state, seededState);
+      assert.match(mock.reports.join("\n"), error);
     });
   }
 });
 
-test("a webhook move after the claim releases the unsent digest (task 0020)", async (t) => {
+test("losing Amodeus's channel permissions after the claim releases the unsent digest (task 0024)", async (t) => {
   let checks = 0;
   const mock = publisher(t, {
     seeded: true,
     listings: { [riot]: snapshot([job(riot, 1, "Gameplay Engineer")]) },
-    metadata: { software: () => ({ channel_id: ++checks === 1 ? software.channelId : technicalArt.channelId }) },
+    metadata: { software: () => ({ permission_overwrites: ++checks === 1 ? [jobChannelOverwrite] : [] }) },
   });
   assert.equal(await mock.run(), false);
-  assert.deepEqual(mock.requests.slice(boardReads.length), ["state:GET", "verify:software", "state:PUT", "verify:software", "state:PUT"]);
-  assert.deepEqual(mock.state.deliveries, []);
+  assert.deepEqual(mock.requests.slice(boardReads.length), [
+    "verify:bot", "state:GET", "verify:software", "state:PUT", "verify:software", "state:PUT",
+  ]);
+  assert.deepEqual(mock.state, seededState);
   assert.deepEqual(mock.posts, []);
 });
 
-test("an unconfirmed Discord submission stays pending and never replays the claimed jobs (task 0020)", async (t) => {
-  for (const [description, submit] of [
-    ["transport lost after the request", () => { throw new Error(`connection reset for ${webhook(software)} with ${githubToken}`); }],
-    ["response came from a different channel", () => confirmed(technicalArt)],
-    ["HTTP error contains a secret", () => new Response(webhook(software), { status: 502 })],
+test("an unconfirmed Discord submission stays pending and never replays the claimed jobs (tasks 0020 and 0024)", async (t) => {
+  for (const [description, submit, receipt] of [
+    ["transport lost after the request", () => { throw new Error("connection reset with " + discordToken + githubToken); }],
+    ["response came from a different channel", () => confirmed(technicalArt), {
+      deliveredChannelId: technicalArt.channelId,
+    }],
+    ["response named a different author", (destination, date) => confirmed(destination, date, {
+      author: { id: otherId, bot: true },
+    }), {}],
+    ["response did not identify the author as a bot", (destination, date) => confirmed(destination, date, {
+      author: { id: amodeusId, bot: false },
+    }), {}],
+    ["response was authored through a webhook", (destination, date) => confirmed(destination, date, {
+      webhook_id: otherId,
+    }), {}],
+    ["HTTP error contains a secret", () => new Response(discordToken, { status: 502 })],
   ]) {
     await t.test(description, async (t) => {
       const mock = publisher(t, {
         seeded: true, submit, listings: { [riot]: snapshot([job(riot, 1, "Gameplay Engineer")]) },
       });
       assert.equal(await mock.run(), false);
-      const expected = ["state:GET", "verify:software", "state:PUT", "verify:software", "post:software"];
-      const moved = description === "response came from a different channel";
-      if (moved) expected.push("state:PUT");
+      const expected = ["verify:bot", "state:GET", "verify:software", "state:PUT", "verify:software", "post:software"];
+      if (receipt) expected.push("state:PUT");
       assert.deepEqual(mock.requests.slice(boardReads.length), expected);
       assert.equal(mock.state.deliveries.length, 1);
       const [claim] = mock.state.deliveries;
       assert.deepEqual(claim.keys, [`${riot}:1`]);
       assert.equal(claim.status, "pending");
-      assert.equal(claim.messageId, moved ? messageId : undefined);
-      assert.equal(claim.deliveredChannelId, moved ? technicalArt.channelId : undefined);
+      assert.equal(claim.messageId, receipt ? messageId : undefined);
+      assert.equal(claim.deliveredChannelId, receipt?.deliveredChannelId);
+      if (receipt && !receipt.deliveredChannelId) {
+        assert.match(mock.reports.join("\n"), /Discord did not confirm Amodeus as the sender/);
+      }
       assert.match(mock.reports.join("\n"), /claim remains pending/);
-      assert.ok(!mock.reports.join("\n").includes(software.token));
+      assert.ok(!mock.reports.join("\n").includes(discordToken));
       assert.ok(!mock.reports.join("\n").includes(githubToken));
 
       const requestCount = mock.requests.length;
       mock.nextDay();
       await mock.run();
-      assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "state:GET"]);
+      assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "verify:bot", "state:GET"]);
       assert.deepEqual(mock.state.deliveries, [claim]);
       assert.match(mock.reports.join("\n"), /pending digest\(s\) require manual reconciliation/);
     });
@@ -423,10 +472,10 @@ test("a state SHA conflict blocks an unclaimed send and preserves a claim if con
       assert.equal(mock.writes.length, conflictAt);
       assert.equal(mock.writes[0].sha, "1".padStart(40, "0"));
       if (conflictAt === 1) {
-        assert.deepEqual(mock.requests.slice(boardReads.length), ["state:GET", "verify:software", "state:PUT"]);
+        assert.deepEqual(mock.requests.slice(boardReads.length), ["verify:bot", "state:GET", "verify:software", "state:PUT"]);
         assert.deepEqual(mock.state.deliveries, []);
       } else {
-        assert.deepEqual(mock.requests.slice(boardReads.length), ["state:GET", "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT"]);
+        assert.deepEqual(mock.requests.slice(boardReads.length), ["verify:bot", "state:GET", "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT"]);
         assert.equal(mock.writes[1].sha, "2".padStart(40, "0"));
         assert.equal(mock.state.deliveries[0].status, "pending");
         await mock.run();
@@ -584,7 +633,7 @@ test("scheduled and current digests share old receipts and daily limits while ea
   ]);
   const requestCount = mock.requests.length;
   assert.equal(await mock.run(currentEnv), true);
-  assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "state:GET"]);
+  assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "verify:bot", "state:GET"]);
 });
 
 test("an unconfirmed kickoff pauses only its channel across days and modes (task 0023)", async (t) => {
@@ -612,9 +661,99 @@ test("an unconfirmed kickoff pauses only its channel across days and modes (task
   listings[absurdVentures] = snapshot([...listings[absurdVentures].jobs, job(absurdVentures, 2, "VFX Artist", "Santa Monica")]);
   const requestCount = mock.requests.length;
   assert.equal(await mock.run(currentEnv), false);
-  assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "state:GET"]);
+  assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "verify:bot", "state:GET"]);
   assert.equal(await mock.run(), false);
   assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software", "technicalArt", "technicalArt"]);
   assert.deepEqual(mock.state.deliveries.slice(0, 2), [pending, sent]);
   assert.deepEqual(mock.state.deliveries[2].keys, [absurdVentures + ":2"]);
+});
+
+test("a withdrawn kickoff can be replaced once after the daily cap in its own channel (task 0024)", async (t) => {
+  const softwareJobs = [
+    job(riot, 1, "Software Engineer"),
+    job(riot, 2, "Gameplay Engineer"),
+  ];
+  const artJobs = [
+    job(absurdVentures, 1, "VFX Intern", "Santa Monica"),
+    job(absurdVentures, 2, "VFX Artist", "Santa Monica"),
+  ];
+  const deliveredAt = "2026-11-29T15:00:01.000Z";
+  const original = {
+    edition: "current-openings", status: "sent",
+    claimedAt: "2026-11-29T15:00:00.000Z", deliveredAt,
+  };
+  const withdrawn = {
+    ...original, feed: "software", channelId: software.channelId, keys: [riot + ":1"],
+    messageId: "1577023743870636167", withdrawnAt: "2026-11-29T16:00:00.000Z",
+  };
+  const surviving = {
+    ...original, feed: "technicalArt", channelId: technicalArt.channelId, keys: [absurdVentures + ":1"],
+    messageId: "666666666666666666",
+  };
+  const regular = {
+    ...legacyState.deliveries[0], keys: [riot + ":2"],
+  };
+  const initialState = { ...seededState, deliveries: [regular, withdrawn, surviving] };
+  const mock = publisher(t, {
+    initialState,
+    listings: { [riot]: snapshot(softwareJobs), [absurdVentures]: snapshot(artJobs) },
+  });
+
+  // The withdrawn receipt still occupies its UTC date's slot.
+  assert.equal(await mock.run(currentEnv), true);
+  assert.ok(mock.reports.includes("#software-jobs: daily digest already sent"));
+  assert.deepEqual(mock.posts, []);
+  assert.deepEqual(mock.writes, []);
+
+  mock.nextDay();
+  let requestCount = mock.requests.length;
+  assert.equal(await mock.run(currentEnv), true);
+  assert.deepEqual(mock.requests.slice(requestCount), [
+    ...boardReads, "verify:bot", "state:GET",
+    "verify:software", "state:PUT", "verify:software", "post:software", "state:PUT",
+  ]);
+  assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software"]);
+  assert.deepEqual(mock.posts[0].payload.allowed_mentions, { parse: [] });
+  assert.deepEqual(mock.state.deliveries, [
+    ...initialState.deliveries,
+    {
+      feed: "software", keys: [riot + ":1"], channelId: software.channelId, edition: "current-openings",
+      claimedAt: "2026-11-30T16:23:00.000Z", status: "sent", messageId, deliveredAt: "2026-11-30T16:23:00.000Z",
+    },
+  ]);
+
+  // The next UTC day rules out the daily cap as the reason the replacement cannot replay.
+  mock.nextDay();
+  requestCount = mock.requests.length;
+  assert.equal(await mock.run(currentEnv), true);
+  assert.deepEqual(mock.requests.slice(requestCount), [...boardReads, "verify:bot", "state:GET"]);
+  assert.equal(mock.writes.length, 2);
+});
+
+test("a later Amodeus receipt cannot be withdrawn to reopen the edition again (task 0024)", async (t) => {
+  const mock = publisher(t, {
+    initialState: { ...seededState, deliveries: [{
+      ...legacyState.deliveries[0], edition: "current-openings", withdrawnAt: "2026-11-28T16:30:00.000Z",
+    }] },
+    listings: { [riot]: snapshot([job(riot, 1, "Software Engineer")]) },
+  });
+
+  await assert.rejects(mock.run(currentEnv), /Invalid Studio jobs state file/);
+  assert.deepEqual(mock.writes, []);
+  assert.deepEqual(mock.posts, []);
+});
+
+test("regular digests still deduplicate jobs from a withdrawn kickoff (task 0024)", async (t) => {
+  const withdrawn = {
+    ...legacyState.deliveries[0], messageId: "1577023743870636167",
+    edition: "current-openings", withdrawnAt: "2026-11-28T16:30:00.000Z",
+  };
+  const mock = publisher(t, {
+    initialState: { ...seededState, deliveries: [withdrawn] },
+    listings: { [riot]: snapshot([job(riot, 1, "Software Engineer"), job(riot, 2, "Gameplay Engineer")]) },
+  });
+
+  assert.equal(await mock.run(), true);
+  assert.deepEqual(mock.posts.map(({ claims }) => claims.at(-1).keys), [[riot + ":2"]]);
+  assert.deepEqual(mock.state.deliveries[0], withdrawn);
 });

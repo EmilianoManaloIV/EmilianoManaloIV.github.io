@@ -52,7 +52,6 @@ jobs:
         env:
           STUDIO_JOBS_CURRENT_OPENINGS: ${{ inputs.current_openings }}
           STUDIO_JOBS_PUBLISH: ${{ vars.STUDIO_JOBS_PUBLISH }}
-          STUDIO_JOBS_SOFTWARE_WEBHOOK_URL: ${{ vars.STUDIO_JOBS_PUBLISH == 'true' && secrets.STUDIO_JOBS_SOFTWARE_WEBHOOK_URL || '' }}
-          STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL: ${{ vars.STUDIO_JOBS_PUBLISH == 'true' && secrets.STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL || '' }}
+          DISCORD_BOT_TOKEN: ${{ vars.STUDIO_JOBS_PUBLISH == 'true' && secrets.DISCORD_BOT_TOKEN || '' }}
           GITHUB_TOKEN: ${{ vars.STUDIO_JOBS_PUBLISH == 'true' && github.token || '' }}
         run: node tools/studio-jobs.mjs

@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-30 (round 44) · Send Studio job digests as Amodeus (task 0024, ADR 0022)
+
+**Asked.** "Can you make it so amodeus posts the jobs instead of the app bots?"
+
+**Changed.** Both job channels use the installed Amodeus bot. The publisher checks the bot identity, each fixed channel and its member override, then confirms the returned author before recording delivery. The ledger retains deleted current-openings receipts while allowing one replacement after the original UTC day.
+
+**Changed after the review.** Limited withdrawal to the two original webhook message IDs and restored pending-claim recovery guidance for the former sender.
+
+**Checked.** Mocked tests cover authorization, channel permissions, wrong authors, and replacement without bypassing the daily cap. Offline ran 342 tests (339 passed, two skipped, one todo), fixture ran 367 (366 passed, one todo), and live ran 362 (359 passed, two skipped, one todo). JavaScript totaled 19,671 bytes gzipped and the largest page about 142 KB. A credential-free preview read the public boards.
+
 ## 2026-11-30 (round 43) · Broaden Studio job digests (task 0023, ADR 0022)
 
 **Asked.** "Why is there no matching jobs? Is there a way to broaden job postings?"
