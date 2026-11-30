@@ -34,6 +34,7 @@ task 0001 were back-filled from the pull requests that fixed them (ADR 0018) and
 | The decorative ERC strip crowded the Values section on phones and tablets. | Values leads on smaller screens. The static Figma strip appears at 1280 px and up (task 0011, ADR 0016 and 0017). |
 | Updating the R&D introduction or shared footer tagline required editing HTML. | The R&D and Guestbook landing copy, Projects empty message, and footer tagline are editable in `site-text.md` (task 0012, ADR 0010). |
 | LinkedIn announcements showed a separate photo, and shared R&D links lacked article-specific artwork. | LinkedIn gets a clickable article card. R&D pages provide their own preview image when an eligible author image is available (task 0013, ADR 0011 and 0020). |
+| Social announcements could show only one of an article's photos. | X and Instagram can show multiple photos in the same post. A second Discussion label selects the LinkedIn photo format (task 0014, ADR 0020). |
 | Readers lost checklist status and in-article navigation when a write-up left GitHub. Wide technical content could crowd out the prose. | Explicit task states, heading and footnote jumps, and local scrolling for code and tables (task 0015, ADR 0005). |
 
 ## Known

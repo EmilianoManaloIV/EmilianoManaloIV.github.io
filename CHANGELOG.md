@@ -14,7 +14,17 @@ pull request and marked so. The numbers under **Checked** are the ones each pull
 
 **Changed after the review.** Heading targets preserve spacing and inline word boundaries. Footnote jumps handle punctuation and GitHub's differences in ID casing.
 
-**Checked.** GitHub-rendered fixtures cover both article types. Offline 237 tests (234 passed, two skipped, one todo), fixture 262 (261 passed, one todo), live 252 (249 passed, two skipped, one todo). Chrome checked both article types at 320, 375, 800, 1280, and 1600 px in both themes with JavaScript disabled. JavaScript totaled 19,671 bytes gzipped, and the largest page was about 142 KB.
+**Checked.** GitHub-rendered fixtures cover both article types. After integrating the social gallery changes, offline ran 243 tests (240 passed, two skipped, one todo), fixture ran 268 (267 passed, one todo), and live ran 258 (255 passed, two skipped, one todo). Chrome checked both article types at 320, 375, 800, 1280, and 1600 px in both themes with JavaScript disabled. JavaScript totaled 19,671 bytes gzipped, and the largest page was about 142 KB.
+
+## 2026-11-29 (round 36) · Add photo galleries to R&D social posts (task 0014, ADR 0020)
+
+**Asked.** Include multiple photos in the actual social post and keep the LinkedIn article card available.
+
+**Added.** X posts can attach four photos, and Instagram carousels can include 20. The LinkedIn gallery label selects up to 20 photos. The workflow preview shows the chosen format and images.
+
+**Changed after the review.** The build reads later pages of Discussion labels, and X and Instagram can proceed while LinkedIn waits for its gallery setting.
+
+**Checked.** Tests cover order, limits, format filtering, duplicates, live media failures, LinkedIn label changes, and publishing replays. Offline 233 tests (231 passed, one skipped, one todo), fixture 258 (257 passed, one todo), live 248 (246 passed, one skipped, one todo). JavaScript totaled 19,671 bytes gzipped, and the largest page was about 142 KB.
 
 ## 2026-11-29 (round 35) · Give R&D articles social link cards (task 0013, ADR 0011 and 0020)
 
