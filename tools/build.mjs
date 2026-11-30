@@ -317,12 +317,13 @@ async function build() {
     const path = r.postPath(d);
     const dir = join(out, path);
     const comments = d.comments?.nodes ?? [];
-    const body = r.sanitize(d.bodyHTML);
+    const body = r.sanitize(d.bodyHTML, { article: true });
+    const plainBody = r.sanitize(d.bodyHTML);
     const thread = r.renderComments(comments);
     const media = await downloadMedia(body + thread, dir, fixtureMedia);
     const article = localize(body, media);
     const commentCount = r.countComments(comments);
-    const post = { ...d, path, summary: r.summary(body, { skipEmpty: true }), minutes: r.readingMinutes(body), commentCount };
+    const post = { ...d, path, summary: r.summary(plainBody, { skipEmpty: true }), minutes: r.readingMinutes(plainBody), commentCount };
     let page = r.fill(template, {
       title: r.escapeHtml(d.title),
       description: r.escapeHtml(post.summary),
@@ -338,7 +339,7 @@ async function build() {
     });
     if (socialManifest) {
       try {
-        const candidate = prepareSocial(post, article, media, dir);
+        const candidate = prepareSocial(post, localize(plainBody, media), media, dir);
         if (candidate) {
           socialPosts.push(candidate);
           page = page.replace("</head>", revisionMarker(candidate.revision) + "\n</head>");
@@ -365,6 +366,7 @@ async function build() {
     const dir = join(out, path);
     const comments = d.comments?.nodes ?? [];
     const { href: link, body } = r.extractLink(r.sanitize(d.bodyHTML));
+    const { body: richBody } = r.extractLink(r.sanitize(d.bodyHTML, { article: true }));
     const thread = r.renderComments(comments);
     const media = await downloadMedia(body + thread, dir, fixtureMedia);
     const skills = r.skillsOf(d);
@@ -392,7 +394,7 @@ async function build() {
         date: r.formatDate(d.createdAt),
         minutes: project.minutes,
         actions,
-        body: localize(body, media),
+        body: localize(richBody, media),
         comments: localize(thread, media),
         comment_count: r.countComments(comments),
         discussion_url: r.escapeHtml(d.url),

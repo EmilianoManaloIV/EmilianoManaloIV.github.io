@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   escapeHtml, slugify, postPath, isPost, findGuestbook, sanitize, insertAt, isAllowedMediaUrl, imageSources, imageSize, localizeImages, articlePreviewImage,
   videoSources, clipInfo, isPlayableClip, clipLabel, localizeVideos,
@@ -120,6 +121,116 @@ test("visitor links must be full https or mailto URLs; owner links may be site-r
   assert.match(sanitize('<a href="mailto:a@b.example">m</a>', visitor), /href="mailto:a@b\.example"/);
   assert.match(sanitize('<a href="/about/">about</a>'), /href="\/about\/"/);
   for (const href of ["//example.org/x", "/\\evil.example", "#fn-1"]) assert.doesNotMatch(sanitize(`<a href="${href}">x</a>`), /href=/, `owner ${href}`);
+});
+
+// The owner examples are rendered by GitHub's Markdown API in GFM mode (task 0015).
+const markdownFixture = JSON.parse(readFileSync(new URL("./fixtures/discussions.json", import.meta.url), "utf8"));
+const fixtureBody = (number) => markdownFixture.discussions.find((discussion) => discussion.number === number).bodyHTML;
+
+test("article code retains syntax colours, indentation, and blank lines in a named scroll region (task 0015)", () => {
+  const post = sanitize(fixtureBody(11), { article: true });
+  const code = post.match(/<pre tabindex="0" role="region" aria-label="Code block">([\s\S]*?)<\/pre>/)?.[1];
+  assert.ok(code, "a keyboard-focusable code region");
+  for (const [token, value] of [["keyword", "const"], ["name", "shade"], ["literal", "0.5"], ["string", '"dim"'], ["comment", "// Leave this line indented."]]) {
+    assert.ok(code.includes(`<span class="markdown-code-${token}">${value}</span>`), token);
+  }
+  assert.equal(code.replace(/<\/?span\b[^>]*>/g, ""), 'const gain = 0.5;\n  shade(gain &lt; 1 ? "dim" : "bright");\n\n  // Leave this line indented.');
+  assert.doesNotMatch(code, /class="pl-|notranslate/);
+});
+
+test("project checklists show read-only states and tables keep their column alignment (task 0015)", () => {
+  const project = sanitize(fixtureBody(22), { article: true });
+  assert.match(project, /<li><span class="markdown-task-state">Done<\/span> +Verify the viewport opens\.<\/li>/);
+  assert.match(project, /<li><span class="markdown-task-state">Planned<\/span> +Document the export settings\.<\/li>/);
+  assert.doesNotMatch(project, /<input\b|contains-task-list|task-list-item/);
+  const table = project.match(/<div class="markdown-table" tabindex="0" role="region" aria-label="Data table">(<table>[\s\S]*?<\/table>)<\/div>/)?.[1];
+  assert.ok(table, "a keyboard-focusable table region");
+  assert.deepEqual([...table.matchAll(/<(th|td) align="([^"]+)">([^<]+)<\/\1>/g)].map((match) => match.slice(1)), [
+    ["th", "left", "Format"], ["th", "center", "Axis"], ["th", "right", "Samples"],
+    ["td", "left", "OBJ"], ["td", "center", "Y"], ["td", "right", "12"],
+  ]);
+});
+
+test("all five article alerts keep their visible labels and text (task 0015)", () => {
+  const post = sanitize(fixtureBody(11), { article: true });
+  for (const [label, message] of [
+    ["Note", "Sample the center of each pixel."],
+    ["Tip", "Try a smaller triangle first."],
+    ["Important", "Keep the same coordinate space for both passes."],
+    ["Warning", "The second pass can clip bright pixels."],
+    ["Caution", "Do not divide by a zero sample count."],
+  ]) {
+    assert.ok(post.includes(`<div class="markdown-alert markdown-alert-${label.toLowerCase()}"><p class="markdown-alert-title">${label}</p><p>${message}</p>`), label);
+  }
+  assert.doesNotMatch(post, /<svg\b|octicon/);
+});
+
+test("repeated heading names get distinct jump targets and unknown links keep their text (task 0015)", () => {
+  const post = sanitize(fixtureBody(11), { article: true });
+  for (const [id, link] of [["markdown-heading-shader-pass", "First pass"], ["markdown-heading-shader-pass-1", "Second pass"]]) {
+    assert.ok(post.includes(`<h3 id="${id}">Shader pass</h3>`), id);
+    assert.ok(post.includes(`<a href="#${id}">${link}</a>`), link);
+  }
+  assert.match(post, /<a>Unknown pass<\/a>/);
+  assert.doesNotMatch(post, /data-article-fragment|#no-such-pass/);
+});
+
+test("GitHub heading links keep inline word boundaries, consecutive spaces, and numeric collisions (task 0015)", () => {
+  const source = '<h2>Web<strong>GL</strong></h2><h2>A  B</h2><h2>Pass</h2><h2>Pass-1</h2><h2>Pass</h2>' +
+    '<a href="#webgl">WebGL</a><a href="#a--b">Spaced</a><a href="#pass-2">Last pass</a>';
+  const out = sanitize(source, { article: true });
+  for (const key of ["webgl", "a--b", "pass-2"]) {
+    assert.ok(out.includes(`id="markdown-heading-${key}"`), key);
+    assert.ok(out.includes(`href="#markdown-heading-${key}"`), key);
+  }
+});
+
+test("footnote jumps and returns survive punctuation and case differences in GitHub IDs (task 0015)", () => {
+  for (const [name, returnName] of [["foo+bar", "foo+bar"], ["a!b", "a!b"], ["ÉLAN", "élan"]]) {
+    const source = `<p><sup><a href="#user-content-fn-${name}" id="user-content-fnref-${name}" data-footnote-ref="">1</a></sup></p>` +
+      `<ol><li id="user-content-fn-${name}"><a href="#user-content-fnref-${returnName}" data-footnote-backref="">↩</a></li></ol>`;
+    const out = sanitize(source, { article: true });
+    assert.match(out, /<sup><a id="markdown-footnote-1" href="#markdown-footnote-2">1<\/a><\/sup>/, name);
+    assert.match(out, /<li id="markdown-footnote-2"><a href="#markdown-footnote-1" aria-label="Back to footnote reference">↩<\/a>/, name);
+  }
+});
+
+test("two references jump to the same footnote and each named return goes back to its reference (task 0015)", () => {
+  const post = sanitize(fixtureBody(11), { article: true });
+  const note = post.match(/<li id="(markdown-footnote-\d+)">\s*<p>The example uses one sample per pixel\. ([\s\S]*?)<\/p>/);
+  assert.ok(note, "footnote text and target");
+  const [, noteId, returns] = note;
+  const references = [...post.matchAll(/<sup><a id="(markdown-footnote-\d+)" href="#(markdown-footnote-\d+)">1<\/a><\/sup>/g)];
+  assert.deepEqual(references.map(([, , target]) => target), [noteId, noteId]);
+  const ids = references.map(([, id]) => id);
+  assert.equal(new Set([noteId, ...ids]).size, 3, "both references and the footnote have unique IDs");
+  assert.deepEqual([...returns.matchAll(/<a href="#([^"]+)" aria-label="Back to footnote reference">/g)].map(([, target]) => target), ids);
+  assert.doesNotMatch(post, /user-content-fn|data-footnote-|aria-describedby="footnote-label"/);
+});
+
+test("article formatting drops arbitrary attributes, unsafe URLs, and active controls (task 0015)", () => {
+  const dirty = '<div class="markdown-alert markdown-alert-unknown sticky" id="contact" style="color:red" onclick="blocked">' +
+    '<span class="pl-k">Outside code</span><a href="#contact" data-article-fragment="heading">No page jump</a>' +
+    '<a href="&#106;avascript:blocked">Unsafe link</a><svg><text>Hidden SVG</text></svg><script>Hidden script</script></div>' +
+    '<ul><li><input type="checkbox" class="task-list-item-checkbox" checked><button onclick="blocked">Active task</button></li></ul>' +
+    '<p><input type="checkbox" class="task-list-item-checkbox" disabled>Outside a task</p><pre><span class="pl-k sticky" onmouseover="blocked">const</span><span class="sticky"> x</span>';
+  assert.equal(sanitize(dirty, { article: true }), '<div><span>Outside code</span><a>No page jump</a><a>Unsafe link</a></div>' +
+    '<ul><li>Active task</li></ul><p>Outside a task</p>' +
+    '<pre tabindex="0" role="region" aria-label="Code block"><span class="markdown-code-keyword">const</span><span> x</span></pre>');
+});
+
+test("plain owner output and visitor content keep their existing rules without article enhancements (task 0015)", () => {
+  const input = '<h2 id="page">Details</h2><a href="#details">Jump</a><a href="/about/">About</a><a href="https://example.org/">External</a>' +
+    '<pre><span class="pl-k">const</span></pre><ul><li><input class="task-list-item-checkbox" type="checkbox" disabled checked>Task</li></ul>' +
+    '<div class="markdown-alert markdown-alert-note"><p class="markdown-alert-title">Note</p></div><table><tr><td align="right">1</td></tr></table>' +
+    '<sup><a id="user-content-fnref-1" href="#user-content-fn-1" data-footnote-ref>1</a></sup>';
+  const content = '<pre><span>const</span></pre><ul><li>Task</li></ul><div><p>Note</p></div>';
+  assert.equal(sanitize(input), '<h3>Details</h3><a>Jump</a><a href="/about/">About</a><a href="https://example.org/">External</a>' +
+    content + '<table><tr><td align="right">1</td></tr></table><sup><a>1</a></sup>');
+  const visitor = '<h3>Details</h3><a rel="nofollow ugc noopener">Jump</a><a rel="nofollow ugc noopener">About</a>' +
+    '<a href="https://example.org/" rel="nofollow ugc noopener">External</a>' + content + '1<sup><a rel="nofollow ugc noopener">1</a></sup>';
+  assert.equal(sanitize(input, { ugc: true }), visitor);
+  assert.equal(sanitize(input, { ugc: true, article: true }), visitor);
 });
 
 test("insertAt inserts text literally, whatever it contains", () => {

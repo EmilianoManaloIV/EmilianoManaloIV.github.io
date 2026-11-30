@@ -98,6 +98,15 @@ The post appears on the [R&D page](https://emilianomanaloiv.github.io/rd/), newe
 
 The first paragraph containing text becomes the summary on the R&D page and in link previews. Images and clips are copied onto the site.
 
+### Format a write-up
+
+In **R&D** and **Projects**, use fenced code with a language name for syntax
+colors, `- [x]` and `- [ ]` for Done and Planned lists, and GitHub alerts for
+labeled callouts. Tables and long code scroll within their own boxes on narrow
+screens. Link to headings with their GitHub fragment and use Markdown footnotes
+for references readers can jump to and back from. Attach diagrams as images with
+alt text and describe the main takeaway in the write-up.
+
 ### Mark a post as opinion
 
 For posts that argue a view, rants included, open the discussion and pick the **`opinion`** label in the right sidebar. The post and its R&D card show a small **Opinion** tag within a minute. Remove the label to take the tag off.

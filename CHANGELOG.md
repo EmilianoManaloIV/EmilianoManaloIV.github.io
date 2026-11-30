@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-29 (round 37) · Preserve Markdown in R&D and Projects (task 0015, ADR 0005)
+
+**Asked.** Preserve GitHub Markdown features in R&D and project write-ups.
+
+**Added.** Both article types show code colors, checklist states, tables, and labeled GitHub alerts. Local heading and footnote links work on the published page. Wide code and tables scroll within their own regions.
+
+**Changed after the review.** Heading targets preserve spacing and inline word boundaries. Footnote jumps handle punctuation and GitHub's differences in ID casing.
+
+**Checked.** GitHub-rendered fixtures cover both article types. After integrating the social gallery changes, offline ran 243 tests (240 passed, two skipped, one todo), fixture ran 268 (267 passed, one todo), and live ran 258 (255 passed, two skipped, one todo). Chrome checked both article types at 320, 375, 800, 1280, and 1600 px in both themes with JavaScript disabled. JavaScript totaled 19,671 bytes gzipped, and the largest page was about 142 KB.
+
 ## 2026-11-29 (round 36) · Add photo galleries to R&D social posts (task 0014, ADR 0020)
 
 **Asked.** Include multiple photos in the actual social post and keep the LinkedIn article card available.
