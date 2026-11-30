@@ -4,7 +4,7 @@
 - **Requirements:** R-17
 - **Decisions:** ADR 0022
 - **Model:** main session
-- **PR:** pending
+- **PR:** [#56](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/56)
 
 ## Goal
 Both Studio job channels show the installed Amodeus bot as the sender. Replace the two existing current-openings messages once the owner has deleted them and the new sender is live.
