@@ -335,6 +335,25 @@ const pagePath = (page) => `/${page.replace(/index\.html$/, "")}`;
 // (#21, #22, #24) and one stranger's (#23, which must never publish).
 const isFixtureBuild = pages.some((p) => read(p).includes("FIXTURE-VISITOR-VIDEO"));
 
+test("owner Markdown enhancements appear in the fixture's R&D post and project bodies (task 0015)", { skip: !isFixtureBuild && "needs the fixture build" }, () => {
+  const post = html("rd/11-r-and-d-why-i-m-starting-this-log/index.html");
+  const project = html("projects/22-blendity/index.html");
+  const postBody = post.match(/<article id="post"[^>]*>[\s\S]*?<\/article>/)?.[0];
+  const projectBody = project.match(/<article id="project"[^>]*>[\s\S]*?<\/article>/)?.[0];
+  assert.ok(postBody && projectBody, "both owner articles are present");
+  assert.match(postBody, /<pre tabindex="0" role="region" aria-label="Code block">/);
+  assert.match(postBody, /href="#markdown-heading-shader-pass-1">Second pass<\/a>/);
+  assert.match(postBody, /href="#markdown-footnote-\d+" aria-label="Back to footnote reference"/);
+  assert.match(postBody, /<p class="markdown-alert-title">Caution<\/p>/);
+  assert.match(projectBody, /href="#markdown-heading-import-checklist">Jump to the import checklist<\/a>/);
+  assert.match(projectBody, /<span class="markdown-task-state">Done<\/span>/);
+  assert.match(projectBody, /<div class="markdown-table" tabindex="0" role="region" aria-label="Data table"><table>/);
+  assert.doesNotMatch(projectBody, /<p>Link:/, "the first-paragraph project link is still extracted");
+  for (const outside of [post.replace(postBody, ""), project.replace(projectBody, ""), html("rd/index.html"), html("projects/index.html"), html("index.html"), html("guestbook/index.html")]) {
+    assert.doesNotMatch(outside, /(?:class|id)="markdown-|href="#markdown-/);
+  }
+});
+
 test("/projects/ pairs its heading with a hands-on tesseract, then lists the projects under '01 — All projects' (task 0002)", () => {
   const text = html("projects/index.html");
   assert.equal((text.match(/<h1\b/g) ?? []).length, 1, "one h1");

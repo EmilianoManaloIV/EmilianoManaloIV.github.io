@@ -88,17 +88,21 @@ const MAX_INPUT = 200_000;
 
 // Links visitors write must be full https/mailto URLs. The owner's posts may also use
 // site-relative paths, but never "//host" or "/\host", which browsers send off-site.
-// In-page "#" links are dropped: GitHub's footnote ids don't survive sanitizing.
+// In-page links are handled separately in owner articles and resolve only to generated targets.
 const VISITOR_URL = /^(https?:|mailto:)/i;
 const OWNER_URL = /^(https?:|mailto:|\/(?![/\\]))/i;
+
+function* readAttributes(raw) {
+  for (const [, attr, , dq, sq, bare] of raw.matchAll(/([^\s"'=<>/]+)(\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)) {
+    yield [attr.toLowerCase(), decodeEntities((dq ?? sq ?? bare ?? "").trim())];
+  }
+}
 
 function cleanAttributes(name, raw, ugc) {
   const allowed = ALLOWED.get(name);
   const kept = [];
-  for (const [, attr, , dq, sq, bare] of raw.matchAll(/([^\s"'=<>/]+)(\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)) {
-    const key = attr.toLowerCase();
+  for (const [key, value] of readAttributes(raw)) {
     if (!allowed.includes(key)) continue;
-    const value = decodeEntities((dq ?? sq ?? bare ?? "").trim());
     if (URL_ATTRS.has(key) && !(ugc ? VISITOR_URL : OWNER_URL).test(value.replace(/[\u0000-  ]/g, ""))) continue;
     if (name === "video" && !isAllowedMediaUrl(value)) continue;
     kept.push(` ${key}="${escapeHtml(value)}"`);
@@ -108,11 +112,83 @@ function cleanAttributes(name, raw, ugc) {
   return kept.join("");
 }
 
+// Fixed local classes for GitHub's token and alert markup (task 0015).
+const SYNTAX = new Map([
+  ["pl-k", "keyword"], ["pl-s", "string"], ["pl-pds", "string"], ["pl-c", "comment"],
+  ["pl-c1", "literal"], ["pl-ent", "name"], ["pl-en", "name"], ["pl-v", "name"], ["pl-smi", "name"],
+]);
+const ALERTS = ["note", "tip", "important", "warning", "caution"];
+const FOOTNOTE_ID = /^user-content-fn(ref)?-[^\x00-\x20\x7f]{1,240}$/u;
+
+function fragmentKey(value) {
+  try {
+    return decodeURIComponent(value).normalize("NFC");
+  } catch {
+    return value.normalize("NFC");
+  }
+}
+
+function articleAttributes(name, attrs, inCode, targets) {
+  const classes = (attrs.get("class") ?? "").split(/\s+/);
+  if (name === "span" && inCode) {
+    const token = classes.map((value) => SYNTAX.get(value)).find(Boolean);
+    return token ? ` class="markdown-code-${token}"` : "";
+  }
+  if (name === "div" && classes.includes("markdown-alert")) {
+    const alert = ALERTS.find((type) => classes.includes("markdown-alert-" + type));
+    return alert ? ` class="markdown-alert markdown-alert-${alert}"` : "";
+  }
+  if (name === "p" && classes.includes("markdown-alert-title")) return ' class="markdown-alert-title"';
+  if (name === "pre") return ' tabindex="0" role="region" aria-label="Code block"';
+  if (name !== "a" && name !== "li") return "";
+  let extra = "";
+  const footnote = FOOTNOTE_ID.exec(attrs.get("id") ?? "");
+  if (footnote && (name === "a" ? footnote[1] && attrs.has("data-footnote-ref") : !footnote[1])) {
+    const key = fragmentKey(footnote[0]).toLowerCase();
+    if (!targets.has(key)) {
+      const id = "markdown-footnote-" + (targets.size + 1);
+      targets.set(key, id);
+      extra += ` id="${id}"`;
+    }
+  }
+  if (name === "a" && attrs.get("href")?.startsWith("#")) {
+    const back = attrs.has("data-footnote-backref");
+    const kind = back || attrs.has("data-footnote-ref") ? "footnote" : "heading";
+    extra += ` data-article-fragment-${kind}="${escapeHtml(fragmentKey(attrs.get("href").slice(1)))}"`;
+    if (back) extra += ' aria-label="Back to footnote reference"';
+  }
+  return extra;
+}
+
+function articleStructure(html, targets) {
+  const headings = new Map();
+  const nextSuffix = new Map();
+  html = html.replace(/<(h[1-6])>([\s\S]*?)<\/\1>/g, (_, tag, text) => {
+    const slug = decodeEntities(text.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, "\u00a0"))
+      .normalize("NFC").trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}_ -]/gu, "").replace(/ /g, "-") || "heading";
+    let suffix = nextSuffix.get(slug) ?? 0;
+    let key = suffix ? slug + "-" + suffix : slug;
+    while (headings.has(key)) key = slug + "-" + ++suffix;
+    nextSuffix.set(slug, suffix + 1);
+    const id = "markdown-heading-" + key;
+    headings.set(key, id);
+    return `<${tag} id="${id}">${text}</${tag}>`;
+  });
+  html = html.replace(/<a\b[^>]*>/g, (tag) => tag.replace(/\sdata-article-fragment-(heading|footnote)="([^"]*)"/, (_, kind, value) => {
+    const key = decodeEntities(value);
+    const id = kind === "footnote" ? targets.get(key.toLowerCase()) : headings.get(key) ?? headings.get(key.replace(/^user-content-/, ""));
+    return id && !/\shref="/.test(tag) ? ` href="#${id}"` : "";
+  }));
+  return html.replace(/<table>[\s\S]*?<\/table>/g, (table) =>
+    '<div class="markdown-table" tabindex="0" role="region" aria-label="Data table">' + table + "</div>");
+}
+
 // Keeps an allowlist of tags and attributes and drops everything else: scripts,
 // frames, styles, event handlers, javascript:/data: URLs, comments, and unfinished
 // tags. Headings move down `shift` levels so the page's own headings stay on top.
 // `ugc` marks visitor-written content (comments, guestbook).
-export function sanitize(html, { shift = 1, ugc = false } = {}) {
+export function sanitize(html, { shift = 1, ugc = false, article = false } = {}) {
+  const targets = article && !ugc ? new Map() : null;
   const input = String(html ?? "").slice(0, MAX_INPUT);
   const open = [];
   const depth = new Map(); // open count per tag, so impossible closers are skipped in O(1)
@@ -152,6 +228,14 @@ export function sanitize(html, { shift = 1, ugc = false } = {}) {
     i = TAG.lastIndex;
     const [, closing, rawName, rest] = match;
     const name = rawName.toLowerCase();
+    if (targets && !closing && name === "input" &&
+        (open.at(-1) === "li" || (open.at(-1) === "p" && open.at(-2) === "li"))) {
+      const attrs = new Map(readAttributes(rest));
+      if (attrs.get("type") === "checkbox" && attrs.has("disabled") &&
+          attrs.get("class")?.split(/\s+/).includes("task-list-item-checkbox")) {
+        out += `<span class="markdown-task-state">${attrs.has("checked") ? "Done" : "Planned"}</span> `;
+      }
+    }
     if (DROP_CONTENT.has(name)) {
       if (!closing) {
         const close = new RegExp(`</${name}\\s*>`, "gi");
@@ -180,11 +264,13 @@ export function sanitize(html, { shift = 1, ugc = false } = {}) {
     if (TABLE.has(name) && (ugc || (name === "table" ? inside("table") : !inside("table")))) continue;
     if (name === "video" && inside("video")) continue;
     push(tag);
-    out += `<${tag}${cleanAttributes(name, rest, ugc)}>`;
+    const extra = targets ? articleAttributes(name, new Map(readAttributes(rest)), inside("pre"), targets) : "";
+    out += `<${tag}${cleanAttributes(name, rest, ugc)}${extra}>`;
   }
   while (open.length) out += `</${pop()}>`;
   // A visitor's video leaves GitHub's box behind with only the file name in it; a
   // disclosure with nothing to disclose is dropped, so no dead control remains.
+  if (targets) return articleStructure(out, targets);
   return ugc ? out.replace(/<details>\s*<summary>(?:(?!<\/?(?:summary|details)\b)[\s\S])*<\/summary>\s*<\/details>/g, "") : out;
 }
 

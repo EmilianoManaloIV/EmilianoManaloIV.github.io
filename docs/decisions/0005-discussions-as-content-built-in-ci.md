@@ -67,3 +67,13 @@ The build runs only on GitHub's servers and in local previews. Generated pages a
 - **Visible delay:** new posts and comments show after a build, in about a minute. Hidden comments disappear within an hour.
 - **Page limits:** discussion and comment lists are paged through. Replies show the first 50 per comment.
 - **Local preview:** run `node tools/build.mjs`, with `--offline` or `--fixture` to work without a token.
+
+## Amendment (2026-11-29, task 0015)
+
+The owner-authored R&D and project bodies use an article mode in the sanitizer.
+GitHub task lists become read-only status text. Recognized code and alert
+classes map to local styles. Heading and footnote IDs are generated in local
+namespaces, and fragment links must resolve to one of those targets. Code and
+tables use keyboard-accessible overflow regions so surrounding prose can
+reflow. The design uses the existing HTML build and the visitor allowlist.
+[Morkes and Nielsen's technical web study](https://www.nngroup.com/articles/applying-writing-guidelines-web-pages/) · [W3C heading guidance](https://www.w3.org/WAI/tutorials/page-structure/headings/) · [W3C reflow guidance](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
