@@ -4,7 +4,7 @@
 - **Requirements:** Q-01, Q-04, Q-06, Q-07, Q-09
 - **Decisions:** ADR 0005, as amended
 - **Model:** main session
-- **PR:** [Discussion Markdown](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pulls?q=is%3Apr+head%3Atask%2F0015-discussion-markdown)
+- **PR:** [#48](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/48)
 
 ## Goal
 Keep GitHub Discussion formatting readable and navigable in owner-authored
