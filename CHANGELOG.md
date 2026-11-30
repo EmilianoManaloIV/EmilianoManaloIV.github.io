@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-29 (round 39) · Connect Studio Discord to the website (task 0017, ADR 0021)
+
+**Asked.** “Integrate everything mentioned and do smoke testing on roles and security.”
+
+**Added.** An optional Discord join icon in the existing social rows and a mint-accented announcement card for R&D and project discussions tagged `share: discord`. The workflow previews the card and verifies the live page and Studio channel before it can send. Discord delivery is tracked independently of Buffer.
+
+**Changed after the review.** A malformed success response leaves a pending claim. The destination is checked after claiming and immediately before sending. A confirmation from a different channel records its IDs for review. Each publishing step has its own time budget and validates the entries selected for that destination.
+
+**Checked.** Offline 291 tests (288 passed, two skipped, one todo), fixture 316 (315 passed, one todo), live 306 (303 passed, two skipped, one todo). JavaScript totaled 19,671 bytes gzipped and the largest page about 142 KB. Chrome checked keyboard access and icon fit at 320, 375, 800, 1280, and 1600 px in light and dark with site JavaScript disabled. Discord's no-role Onboarding preview showed public channels and hid both file storage and moderator-only channels. Delivery tests used mocked Discord responses.
+
 ## 2026-11-29 (round 38) · Share selected Projects on social media (task 0016, ADR 0020)
 
 **Asked.** “Can I also have the option of sharing certain projects as well?”

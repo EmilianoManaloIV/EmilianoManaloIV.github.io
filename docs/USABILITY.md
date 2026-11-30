@@ -38,6 +38,8 @@ task 0001 were back-filled from the pull requests that fixed them (ADR 0018) and
 | Readers lost checklist status and in-article navigation when a write-up left GitHub. Wide technical content could crowd out the prose. | Explicit task states, heading and footnote jumps, and local scrolling for code and tables (task 0015, ADR 0005). |
 | Project write-ups had to be shared manually on each platform. | The same `share: social` label opts in a project. Instagram can wait for a compatible project image while LinkedIn and X publish (task 0016, ADR 0020). |
 
+| Readers have no direct route from the site to Studio discussions. | The optional Discord icon links to the public join flow. A tagged article can appear as a short, linked announcement in Studio (task 0017, ADR 0021). |
+
 ## Known
 
 | The problem | Why it is still there |

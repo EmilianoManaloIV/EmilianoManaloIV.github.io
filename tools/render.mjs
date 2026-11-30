@@ -751,7 +751,7 @@ export const SITE_TEXT = [
   ["Footer tagline", "footer-tagline", "inline"],
 ];
 // Links: Email is required; blank profile links are omitted.
-export const SITE_LINKS = ["Email", "LinkedIn", "Instagram", "X", "GitHub", "ORCID"];
+export const SITE_LINKS = ["Email", "LinkedIn", "Instagram", "X", "GitHub", "ORCID", "Discord"];
 
 // Splits the file into sections ("## Name") and their "### " entries. HTML comments
 // are guidance for the editor and are dropped. A heading used twice is recorded in
@@ -861,6 +861,10 @@ export function readSiteText(text) {
     const value = links[name.toLowerCase()] ?? "";
     if (name === "Email") {
       if (!isEmail(value)) fail(`"Email:" in "## Links" must be an email address, not "${value}"`);
+    } else if (name === "Discord" && value) {
+      if (!/^https:\/\/(?:discord\.gg\/|discord\.com\/invite\/)[A-Za-z0-9_-]+\/?$/.test(value)) {
+        fail(`"Discord:" in "## Links" must be a public Discord invite link`);
+      }
     } else if (value && !isHttps(value)) {
       fail(`"${name}:" in "## Links" must start with https://, not "${value}"`);
     }

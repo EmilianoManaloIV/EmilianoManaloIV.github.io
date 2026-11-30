@@ -44,6 +44,9 @@ it so. These were back-filled from `CLAUDE.md` and ADRs 0001 to 0017 when the pr
   and X after deployment. The workflow starts in dry-run mode and tracks each channel independently
   (task 0004, ADR 0020).
 
+- **R-16** Visitors can join Studio from an optional Discord icon. The owner can opt an R&D post or project
+  into an announcement in Studio after deployment, independently of Buffer (task 0017, ADR 0021).
+
 ## Qualities
 - **Q-01** Zero dependencies: no npm packages, frameworks, CDNs, or external stylesheet, script or font
   URLs; no inline scripts; fonts self-hosted (ADR 0001).

@@ -23,7 +23,7 @@ jobs:
       contains(fromJSON('["push","workflow_dispatch","discussion","discussion_comment","schedule"]'), github.event.workflow_run.event) &&
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: write
@@ -49,13 +49,15 @@ jobs:
         with:
           node-version: 24
       - uses: actions/download-artifact@v7
+        id: handoff
         if: steps.pages.outputs.result == 'success'
         with:
           name: social-candidates-${{ github.event.workflow_run.run_attempt }}
           path: ${{ runner.temp }}
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
-      - name: Preview or submit social announcements
+      - name: Preview or submit Buffer announcements
+        timeout-minutes: 5
         if: steps.pages.outputs.result == 'success'
         env:
           PAGES_DEPLOYED: ${{ steps.pages.outputs.result }}
@@ -65,3 +67,12 @@ jobs:
           BUFFER_CHANNEL_IDS: ${{ vars.BUFFER_CHANNEL_IDS }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/publish-social.mjs "$RUNNER_TEMP/social.json"
+      - name: Preview or submit Discord announcements
+        timeout-minutes: 5
+        if: ${{ !cancelled() && steps.handoff.outcome == 'success' }}
+        env:
+          PAGES_DEPLOYED: ${{ steps.pages.outputs.result }}
+          DISCORD_PUBLISH: ${{ vars.DISCORD_PUBLISH }}
+          DISCORD_WEBHOOK_URL: ${{ vars.DISCORD_PUBLISH == 'true' && secrets.DISCORD_WEBHOOK_URL || '' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/publish-social.mjs "$RUNNER_TEMP/social.json" --discord

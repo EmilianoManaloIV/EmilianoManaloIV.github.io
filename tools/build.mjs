@@ -13,7 +13,10 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import * as r from "./render.mjs";
 import { qrSvg } from "./qr.mjs";
-import { COVER, LINKEDIN_GALLERY_LABEL, SOCIAL_LABEL, revisionMarker, socialCandidate, socialKind, wantsLinkedInGallery, wantsSocial } from "./social.mjs";
+import {
+  COVER, DISCORD_LABEL, LINKEDIN_GALLERY_LABEL, SOCIAL_LABEL, revisionMarker, socialCandidate, socialKind,
+  wantsDiscord, wantsLinkedInGallery, wantsSocial,
+} from "./social.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://emilianomanaloiv.github.io";
@@ -103,12 +106,12 @@ async function fetchDiscussions() {
     if (socialManifest && socialKind(discussion)) {
       try {
         let { pageInfo } = discussion.labels;
-        while (pageInfo.hasNextPage && !(wantsSocial(discussion) && wantsLinkedInGallery(discussion))) {
+        while (pageInfo.hasNextPage && !(wantsSocial(discussion) && wantsLinkedInGallery(discussion) && wantsDiscord(discussion))) {
           const { repository } = await graphql(auth, MORE_LABELS, { owner, name, number: discussion.number, after: pageInfo.endCursor });
           if (!repository.discussion) break;
           // Extra pages are queried for the social handoff only. Keep site labels consistent across builds.
           const labels = repository.discussion.labels.nodes.filter(({ name }) =>
-            name === SOCIAL_LABEL || name === LINKEDIN_GALLERY_LABEL);
+            name === SOCIAL_LABEL || name === LINKEDIN_GALLERY_LABEL || name === DISCORD_LABEL);
           discussion.labels.nodes.push(...labels);
           pageInfo = repository.discussion.labels.pageInfo;
         }
@@ -295,7 +298,7 @@ function prepareSocial(post, article, media, dir) {
 }
 
 function addSocialRevision(page, post, body, media, dir, candidates) {
-  if (!socialManifest || !wantsSocial(post)) return page;
+  if (!socialManifest || !(wantsSocial(post) || wantsDiscord(post))) return page;
   try {
     const candidate = prepareSocial(post, localize(body, media), media, dir);
     candidates.push(candidate);

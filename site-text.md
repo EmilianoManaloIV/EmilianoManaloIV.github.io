@@ -14,7 +14,7 @@
     Bullet lists aren't supported; write sentences instead.
   - Education and Experience: one "### When | Title" line per entry, then a
     sentence or two under it. Add or remove entries, keeping at least one.
-  - Links: only Email, LinkedIn, Instagram, X, and GitHub. Leave a social link
+  - Links: only Email, LinkedIn, Instagram, X, GitHub, ORCID, and Discord. Leave a social link
     blank (nothing after the colon) to hide it. Email is required.
   - If something is wrong, the update stops and the Actions tab says what to
     fix. Until you fix it, your site stays as it was, and new posts, comments,
@@ -29,6 +29,7 @@ Instagram: https://www.instagram.com/epmanaloiv/
 X: https://x.com/EPolyGen
 GitHub: https://github.com/EmilianoManaloIV
 ORCID: https://orcid.org/0009-0001-7295-2911
+Discord:
 
 ## Home subtitle
 Aspiring Creative Technologist, Technical Artist, And Software Engineer
