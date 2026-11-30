@@ -609,6 +609,102 @@ test("a malformed announcement for only one destination does not block the other
   assert.equal(discord.reports.length, 1);
 });
 
+test("Amodeus pings one subscription role for each shared article category and skips replays (task 0019)", async (t) => {
+  const botToken = "synthetic-amodeus-token";
+  const bot = { id: "1576831111111111111", username: "Amodeus", bot: true };
+  const roles = { rd: "1576832222222222222", project: "1576833333333333333" };
+  const settings = { ...discordEnv, DISCORD_BOT_TOKEN: botToken, DISCORD_PING_ROLES: JSON.stringify(roles) };
+  const { content } = optedInProject();
+  content.discussions.find(({ number }) => number === 24).labels.nodes = [optInLabel];
+  const project = buildProject(t, content);
+  for (const [kind, post, page, current, roleName] of [
+    ["rd", { ...candidate, discord: true }, undefined, discussion, "R&D Updates"],
+    ["project", project.post, project.page, content.discussions.find(({ number }) => number === 24), "Project Updates"],
+  ]) {
+    const mock = mockPublisher({ post, page, current, headImage: livePhoto });
+    const send = [];
+    const fetch = async (url, options) => {
+      if (!url.startsWith("https://discord.com/")) return mock.fetch(url, options);
+      assert.equal(options.headers.Authorization, "Bot " + botToken);
+      assert.equal(options.redirect, "error");
+      const path = new URL(url).pathname;
+      if (path === "/api/v10/users/@me") return Response.json(bot);
+      if (path === "/api/v10/guilds/" + studio.guild_id + "/roles/" + roles[kind]) {
+        return Response.json({ id: roles[kind], name: roleName, permissions: "0", mentionable: false });
+      }
+      if (path === "/api/v10/channels/" + studio.channel_id) {
+        return Response.json({ id: studio.channel_id, guild_id: studio.guild_id,
+          permission_overwrites: [{ id: bot.id, type: 1, allow: "150528" }] });
+      }
+      assert.equal(path, "/api/v10/channels/" + studio.channel_id + "/messages");
+      assert.equal(options.method, "POST");
+      const message = JSON.parse(options.body);
+      assert.equal(mock.states.at(-1).discord.status, "pending");
+      assert.equal(message.content, "<@&" + roles[kind] + ">");
+      assert.deepEqual(message.allowed_mentions, { parse: [], roles: [roles[kind]] });
+      send.push(message);
+      return Response.json({ ...discordMessage, author: { id: bot.id }, mention_roles: [roles[kind]] });
+    };
+    const preview = mockPublisher();
+    assert.equal(await publishDiscord([post], { ...settings, DISCORD_PUBLISH: "false" }, preview), true);
+    assert.equal(preview.calls.length, 0);
+    assert.equal(preview.reports[0][3].role, roleName);
+    assert.equal(await publishDiscord([post], settings, { ...mock, fetch }), true);
+    assert.equal(await publishDiscord([post], settings, { ...mock, fetch }), true);
+    assert.equal(send.length, 1);
+    assert.equal(mock.states.at(-1).discord.roleId, roles[kind]);
+    assert.ok(!JSON.stringify([mock.reports, mock.states]).includes(botToken));
+  }
+});
+
+test("removing the shared label stops an in-flight Amodeus role ping (task 0019)", async () => {
+  const post = { ...candidate, discord: true };
+  let current = discussion;
+  const mock = mockPublisher({ post, loadCurrent: () => current, onStateWrite: () => { current = discordDiscussion; } });
+  assert.equal(await publishDiscord([post], {
+    ...discordEnv, DISCORD_BOT_TOKEN: "synthetic-amodeus-token",
+    DISCORD_PING_ROLES: '{"rd":"1576832222222222222","project":"1576833333333333333"}',
+  }, mock), true);
+  assert.equal(mock.states.at(-1).discord.status, "not_sent");
+  assert.equal(mock.calls.some(({ url }) => url.startsWith("https://discord.com/")), false);
+});
+
+test("Amodeus checks the shared label after verifying permissions and before sending (task 0019)", async () => {
+  const post = { ...candidate, discord: true };
+  const rd = "1576832222222222222";
+  const bot = { id: "1576831111111111111", username: "Amodeus", bot: true };
+  let current = discussion;
+  const mock = mockPublisher({ post, loadCurrent: () => current });
+  const fetch = async (url, options) => {
+    if (!url.startsWith("https://discord.com/")) return mock.fetch(url, options);
+    assert.notEqual(options.method, "POST", "a removed shared label cannot trigger a ping");
+    if (url.endsWith("/users/@me")) {
+      current = discordDiscussion;
+      return Response.json(bot);
+    }
+    if (url.endsWith("/roles/" + rd)) {
+      return Response.json({ id: rd, name: "R&D Updates", permissions: "0", mentionable: false });
+    }
+    return Response.json({ id: studio.channel_id, guild_id: studio.guild_id,
+      permission_overwrites: [{ id: bot.id, type: 1, allow: "150528" }] });
+  };
+  assert.equal(await publishDiscord([post], {
+    ...discordEnv, DISCORD_BOT_TOKEN: "synthetic-amodeus-token",
+    DISCORD_PING_ROLES: JSON.stringify({ rd, project: "1576833333333333333" }),
+  }, { ...mock, fetch }), true);
+  assert.equal(mock.states.at(-1).discord.status, "not_sent");
+});
+
+test("Discord-only articles keep the webhook and cannot ping a role (task 0019)", async () => {
+  const mock = mockDiscord();
+  assert.equal(await publishDiscord([discordPost], {
+    ...discordEnv, DISCORD_PING_ROLES: '{"rd":"1576832222222222222","project":"1576833333333333333"}',
+  }, mock), true);
+  assert.equal(mock.submissions.length, 1);
+  assert.deepEqual(mock.submissions[0].input.allowed_mentions, { parse: [] });
+  assert.equal(mock.submissions[0].input.content, undefined);
+});
+
 test("Discord leaves ambiguous confirmations pending and never replays them (task 0017)", async (t) => {
   const outcomes = {
     "timeout": () => { throw new Error("Synthetic request error at " + webhook); },

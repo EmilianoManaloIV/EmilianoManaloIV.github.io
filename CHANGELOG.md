@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-11-29 (round 42) · Opt into Studio notifications (task 0019, ADR 0021)
+
+**Asked.** "Can we also make it so that certain roles are pinged when there is a “share: social” can you also add a few bots that search for computer science, technical art, or similar jobs for my area of industry?"
+
+**Added.** Studio members can choose R&D and Project updates under Channels & Roles. Once configured, Amodeus confirms the category and role before it submits the first shared Discord announcement. Discord-only announcements continue to use the webhook. A daily preview or digest adds software and technical art openings to separate Studio channels, with early-career listings first (task 0020, ADR 0022).
+
+**Changed after the review.** Rechecked the shared label after Discord preflight, documented inherited permissions, and distinguished bot failures from webhook failures. The job publisher limits each channel to one digest per UTC day, deduplicates requisitions, strips unofficial links from job text, verifies the webhook again after claiming, keeps mismatched receipts, and gives preview read-only permissions. Discord delivery dates govern the daily limit, and prospect forms are skipped.
+
+**Checked.** Four mocked tests covered category routing, replay, label removal, and the Discord-only fallback. Offline ran 300 tests, fixture 325, and live 315, with zero failures and one existing todo in each. JavaScript totaled 19,671 bytes gzipped and the largest page about 142 KB. The combined branches ran 321 offline, 346 fixture, and 336 live tests with zero failures and the same todo and budgets. The read-only preview found five software openings and two technical art openings. No live mentions or job digests were sent.
+
 ## 2026-11-29 (round 41) · Use one social sharing label (task 0018, ADR 0021)
 
 **Asked.** "Can we just have the same tag when positing on social media since it's the same thing?"

@@ -2,7 +2,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { escapeHtml } from "./render.mjs";
 import {
-  CHANNELS, COVER, DISCORD_DESTINATION_UNVERIFIED, PHOTO_LIMITS, WAIT_FOR_DISCORD, WAIT_FOR_GALLERY, WAIT_FOR_PROJECT_PHOTO,
+  CHANNELS, COVER, DISCORD_BOT_UNVERIFIED, DISCORD_DESTINATION_UNVERIFIED, PHOTO_LIMITS, WAIT_FOR_DISCORD, WAIT_FOR_GALLERY, WAIT_FOR_PROJECT_PHOTO,
   coverImage, revisionMarker, runSocial, socialKind, socialPath, wantsDiscord, wantsLinkedInGallery, wantsSocial,
 } from "./social.mjs";
 
@@ -43,7 +43,8 @@ function reportLine(post, channel, status, message) {
   const images = photos.map(({ url }, index) => `![${NAMES[channel]} ${card ? "card thumbnail" : "image " + (index + 1)}](${url})`).join("\n\n");
   const link = card ? `\n\n<strong>Link card:</strong> <a href="${escapeHtml(card.url)}">${escapeHtml(card.title)}</a>`
     + (card.description ? `<p>${escapeHtml(card.description)}</p>` : "") : "";
-  return "### " + heading + "\n\n**Format:** " + format + "\n\n<pre>" + escapeHtml(message.text) + "</pre>" + link + "\n\n" + images + "\n\n";
+  const rolePreview = message.role ? "**Notification role:** " + escapeHtml(message.role) + "\n\n" : "";
+  return "### " + heading + "\n\n" + rolePreview + "**Format:** " + format + "\n\n<pre>" + escapeHtml(message.text) + "</pre>" + link + "\n\n" + images + "\n\n";
 }
 
 function githubClient(auth, request) {
@@ -84,7 +85,7 @@ async function loadState(github, number) {
   } };
 }
 
-async function eligibility(post, channel, github, request) {
+async function eligibility(post, channel, github, request, sharedLabelRequired = false) {
   const [owner, name] = REPO.split("/");
   let after = null;
   let discussion;
@@ -100,7 +101,7 @@ async function eligibility(post, channel, github, request) {
     const kind = socialKind(discussion);
     if (!kind) return "discussion no longer eligible";
     if (SITE + socialPath({ ...discussion, kind }) !== post.url) return "discussion moved or renamed";
-    social ||= channel === "discord" ? wantsDiscord(discussion) : wantsSocial(discussion);
+    social ||= channel === "discord" && !sharedLabelRequired ? wantsDiscord(discussion) : wantsSocial(discussion);
     gallery ||= wantsLinkedInGallery(discussion);
     if (social && (channel !== "linkedin" || gallery)) break;
     const { pageInfo } = discussion.labels;
@@ -212,42 +213,95 @@ function bufferClient({ key, organization, channelIds }, request) {
 
 const DISCORD_DESTINATION = { guild: "1576818387529637888", channel: "1576818436602990672" };
 
-function discordPreview(post) {
+const DISCORD_API = "https://discord.com/api/v10";
+const PING_ROLES = { rd: "R&D Updates", project: "Project Updates" };
+const snowflake = (id) => typeof id === "string" && /^\d{17,20}$/.test(id);
+const roleKind = (post) => post.kind === "project" ? "project" : "rd";
+
+function discordRoles(value) {
+  if (!value) return null;
+  try {
+    const { rd, project } = JSON.parse(value);
+    if (snowflake(rd) && snowflake(project) && rd !== project &&
+        ![rd, project].includes(DISCORD_DESTINATION.guild)) return { rd, project };
+  } catch {
+    // Configuration errors must never echo input.
+  }
+  throw new PublishingError("Set DISCORD_PING_ROLES to distinct Studio R&D and Project role IDs");
+}
+
+async function checkDiscordBot(roleId, kind, headers, request) {
+  const get = (path) => request(DISCORD_API + path, { headers }).then((response) => response.ok ? response.json() : null);
+  const [bot, role, channel] = await Promise.all([
+    get("/users/@me"),
+    get("/guilds/" + DISCORD_DESTINATION.guild + "/roles/" + roleId),
+    get("/channels/" + DISCORD_DESTINATION.channel),
+  ]).catch(() => []);
+  if (bot?.bot !== true || bot.username !== "Amodeus" || !snowflake(bot.id) ||
+      role?.id !== roleId || role.name !== PING_ROLES[kind] || role.permissions !== "0" || role.mentionable !== false ||
+      channel?.id !== DISCORD_DESTINATION.channel || channel.guild_id !== DISCORD_DESTINATION.guild) return null;
+  if (!Array.isArray(channel.permission_overwrites)) return null;
+  const overwrite = channel.permission_overwrites.find(({ type, id }) => type === 1 && id === bot.id);
+  const scopes = 150528n; // View Channel, Send Messages, Embed Links, Mention Everyone.
+  return overwrite && /^\d+$/.test(overwrite.allow) && (BigInt(overwrite.allow) & scopes) === scopes ? bot.id : null;
+}
+
+function discordPreview(post, role) {
   const clip = (text, limit) => text.length > limit ? text.slice(0, limit - 1).toWellFormed() + "…" : text;
   const thumbnail = post.images?.x ?? post.images?.linkedin;
   return { discord: {
     text: post.kind === "project" ? "Projects" : "R&D",
+    ...(role && { role: PING_ROLES[roleKind(post)] }),
     linkAttachment: {
       url: post.url, title: clip(post.title, 256), description: clip(post.summary ?? "", 450), thumbnail,
     },
   } };
 }
 
-function discordClient(webhook, request) {
+function discordClient(webhook, botToken, roleFor, request) {
   return {
-    async prepare(_channel, { text, linkAttachment }) {
+    async prepare(_channel, { text, linkAttachment }, post) {
       const { title, description, url, thumbnail } = linkAttachment;
       const embed = { title, url, color: 0x45e8a2, footer: { text }, ...(description && { description }) };
       if (thumbnail && await liveImage(thumbnail, request)) embed.image = { url: thumbnail.url };
-      return { input: { allowed_mentions: { parse: [] }, embeds: [embed] } };
+      const roleId = roleFor(post);
+      const mentions = roleId ? { content: `<@&${roleId}>` } : {};
+      const allowed_mentions = { parse: [], ...(roleId && { roles: [roleId] }) };
+      const message = { ...mentions, allowed_mentions, embeds: [embed] };
+      return { input: { message, roleId, kind: roleKind(post) } };
     },
-    async send(input) {
-      // Check after the claim and final page lookup so a webhook move cannot reuse an earlier check.
-      const info = await request(webhook).then((response) => response.ok ? response.json() : null).catch(() => null);
-      if (info?.type !== 1 || info.guild_id !== DISCORD_DESTINATION.guild || info.channel_id !== DISCORD_DESTINATION.channel) {
-        return { status: "not_sent", reason: DISCORD_DESTINATION_UNVERIFIED };
+    async send({ message: input, roleId, kind }, recheck) {
+      const headers = { "Content-Type": "application/json" };
+      let url = webhook + "?wait=true";
+      let botId;
+      if (roleId) {
+        headers.Authorization = "Bot " + botToken;
+        botId = await checkDiscordBot(roleId, kind, headers, request);
+        if (!botId) return { status: "not_sent", reason: DISCORD_BOT_UNVERIFIED };
+        const eligibility = await recheck();
+        if (eligibility !== "ready") return { status: "not_sent", reason: eligibility };
+        url = DISCORD_API + "/channels/" + DISCORD_DESTINATION.channel + "/messages";
+      } else {
+        // Check after the claim and final page lookup so a webhook move cannot reuse an earlier check.
+        const info = await request(webhook).then((response) => response.ok ? response.json() : null).catch(() => null);
+        if (info?.type !== 1 || info.guild_id !== DISCORD_DESTINATION.guild || info.channel_id !== DISCORD_DESTINATION.channel) {
+          return { status: "not_sent", reason: DISCORD_DESTINATION_UNVERIFIED };
+        }
       }
-      const response = await request(webhook + "?wait=true", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
-      });
+      const response = await request(url, { method: "POST", headers, body: JSON.stringify(input) });
       if (response.status === 429) return { status: "not_sent", reason: WAIT_FOR_DISCORD };
       if ([400, 401, 403, 404].includes(response.status)) {
-        return { status: "rejected", reason: "Discord declined the webhook request." };
+        return { status: "rejected", reason: roleId ? "Discord declined the Amodeus bot request." : "Discord declined the webhook request." };
       }
       if (response.ok) {
         const message = await response.json();
-        if (typeof message?.id === "string" && /^\d{17,20}$/.test(message.id)) {
-          if (message.channel_id === DISCORD_DESTINATION.channel) return { status: "accepted", discordId: message.id };
+        if (snowflake(message?.id)) {
+          if (message.channel_id === DISCORD_DESTINATION.channel) {
+            if (roleId && (message.author?.id !== botId || message.mention_roles?.length !== 1 || message.mention_roles[0] !== roleId)) {
+              return { status: "pending", discordId: message.id, reason: "Discord delivered the announcement but did not confirm the intended role mention." };
+            }
+            return { status: "accepted", discordId: message.id, ...(roleId && { roleId }) };
+          }
           if (typeof message.channel_id === "string" && /^\d{17,20}$/.test(message.channel_id)) {
             return { status: "pending", reason: "Discord confirmed delivery to a different channel; check the recorded message ID.",
               discordId: message.id, deliveredChannelId: message.channel_id };
@@ -330,8 +384,11 @@ export async function publishDiscord(posts, env, { fetch = globalThis.fetch, rep
   validatePosts(selected);
   const enabled = env.DISCORD_PUBLISH === "true";
   const webhook = env.DISCORD_WEBHOOK_URL ?? "";
+  const roles = selected.some((post) => post.buffer !== false) ? discordRoles(env.DISCORD_PING_ROLES) : null;
+  const roleFor = (post) => post.buffer === false ? null : roles?.[roleKind(post)];
   if (enabled && selected.length) {
     requireProduction(env);
+    if (roles && !env.DISCORD_BOT_TOKEN) throw new PublishingError("Save the Amodeus token as DISCORD_BOT_TOKEN");
     if (!env.GITHUB_TOKEN || !/^https:\/\/discord\.com\/api\/webhooks\/[0-9]+\/[A-Za-z0-9_-]+$/.test(webhook)) {
       throw new PublishingError("Configure the Studio webhook secret before enabling Discord publishing");
     }
@@ -339,11 +396,12 @@ export async function publishDiscord(posts, env, { fetch = globalThis.fetch, rep
   const request = makeRequest(fetch);
   const github = githubClient(env.GITHUB_TOKEN, request);
   return runSocial({
-    posts: selected, enabled, report, channels: ["discord"], messagesFor: discordPreview,
+    posts: selected, enabled, report, channels: ["discord"],
+    messagesFor: (post) => discordPreview(post, roleFor(post)),
     channelIds: { discord: DISCORD_DESTINATION.channel },
-    eligible: (post, channel) => eligibility(post, channel, github, request),
+    eligible: (post, channel) => eligibility(post, channel, github, request, !!roleFor(post)),
     loadState: (number) => loadState(github, number),
-    ...discordClient(webhook, request),
+    ...discordClient(webhook, env.DISCORD_BOT_TOKEN, roleFor, request),
   });
 }
 

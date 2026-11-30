@@ -244,7 +244,7 @@ Set `DISCORD_WEBHOOK_URL` as a repository **Actions secret**. Leave
 `DISCORD_PUBLISH` unset or false while reviewing previews. Once ready,
 set the **Actions variable** `DISCORD_PUBLISH` to `true` and run **Test and
 deploy** on `main`. The workflow verifies the webhook belongs to Studio's
-`#website-updates` before sending and disables mentions. It records the
+`#website-updates` before sending. The webhook sends without mentions. It records the
 Discord message ID in the same state file as other channels, under
 `discord`.
 
@@ -257,6 +257,55 @@ If the message exists, keep the entry and mark it accepted. Remove only the
 Discord entry if you verify the request failed. Editing or deleting a
 Discussion may change the website page. Manage its Discord message from
 Discord.
+
+### Set up opt-in article notifications
+
+Members can choose **R&D articles**, **Projects**, or both under **Channels &
+Roles**. The optional post-join question applies only the corresponding
+subscription roles. Keep both roles non-mentionable and free of permissions
+and private-channel access. Use Discord Developer Mode and **Copy Role ID** for each role.
+
+Create or use the Studio bot named **Amodeus**. Install it in Studio with zero
+guild-wide permissions and no privileged intents. In `#website-updates`, add a
+member-specific override for Amodeus and allow **View Channel**, **Send Messages**,
+**Embed Links**, and **Mention @everyone, @here, and All Roles** there. Before enabling
+publishing, verify Amodeus has no Administrator permission and cannot mention all
+roles outside `#website-updates`, including through inherited roles. Keep the
+existing incoming webhook for Discord-only announcements.
+
+Save the bot token as the repository Actions secret `DISCORD_BOT_TOKEN`. Set the
+Actions variable `DISCORD_PING_ROLES` to JSON such as
+`{"rd":"R_AND_D_ROLE_ID","project":"PROJECT_ROLE_ID"}`, substituting both IDs as
+strings. A first announcement tagged `share: social` then mentions the role for
+its category. The preview names the selected role while Discord publishing is off.
+An accepted announcement will not resend after role setup or a label change.
+Remove the variable to return shared articles to mention-free webhook delivery.
+
+### Set up the Studio job feeds
+
+**Studio job feeds** runs daily around 16:23 UTC. You can also run it manually
+on `main`. By default the log shows up to five matches for each channel from
+Riot Games, Naughty Dog, and Sony Interactive Entertainment. It prioritizes
+internships, junior roles, and new-grad openings in Los Angeles, Orange County,
+or explicitly U.S.-remote positions.
+
+When you are ready to publish, create one incoming webhook in each channel.
+Save the URLs as repository Actions secrets `STUDIO_JOBS_SOFTWARE_WEBHOOK_URL`
+for `#software-jobs` and `STUDIO_JOBS_TECHNICAL_ART_WEBHOOK_URL` for
+`#technical-art-jobs`. Set the Actions variable `STUDIO_JOBS_PUBLISH` to `true`
+and run **Studio job feeds** on `main`. The first successful read of each employer
+board records its existing listings. Later runs post at most one digest per
+channel per UTC day and suppress all mentions. Remove the variable to return to preview.
+
+The workflow keeps `studio-jobs.json` on `social-publishing-state`. Pause
+publishing before editing a pending claim. The affected feed stays paused while
+its delivery is unresolved. If a receipt includes a different
+channel and message ID, check there. For a missing receipt, verify the webhook
+history and possible destinations as well as the intended channel before
+clearing a claim. If delivery is confirmed, keep the claim and record `status`
+as `sent`, the Discord `messageId`, and `deliveredAt` as an ISO UTC timestamp.
+Leave an uncertain delivery pending.
+Restore the state file from its history before resuming if it ever goes missing.
 
 ## Add a project
 
