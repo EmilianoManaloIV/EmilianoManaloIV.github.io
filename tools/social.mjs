@@ -3,26 +3,33 @@ import { domainToASCII } from "node:url";
 import { articleImages, isPost, plainText } from "./render.mjs";
 
 export const SOCIAL_LABEL = "share: social";
+export const LINKEDIN_GALLERY_LABEL = "share: linkedin-gallery";
+export const WAIT_FOR_GALLERY = "waiting for LinkedIn gallery setting";
 export const CHANNELS = ["linkedin", "x", "instagram"];
+export const PHOTO_LIMITS = { linkedin: 20, x: 4, instagram: 20 };
 export const COVER = "/assets/img/rd-social.jpg";
 export const coverImage = (site) => ({ url: site + COVER, alt: "R&D on Emiliano Panday Manalo IV's website" });
 export const wantsSocial = (discussion) =>
   isPost(discussion) && discussion.labels?.nodes?.some(({ name }) => name === SOCIAL_LABEL);
+export const wantsLinkedInGallery = (discussion) =>
+  discussion.labels?.nodes?.some(({ name }) => name === LINKEDIN_GALLERY_LABEL) === true;
 
 export function socialCandidate(post, article, media, site) {
   if (!wantsSocial(post)) return null;
   // The localized article body contains only the author's images and their original alt text.
-  const selected = {};
+  const linkedinGallery = wantsLinkedInGallery(post);
+  const selected = { linkedin: [], x: [], instagram: [] };
   for (const { file, extension, alt, width, height, bytes } of articleImages(article, media)) {
     if (width < 2 || height < 2) continue;
     const ratio = width / height;
     const photo = { url: site + post.path + file, alt };
-    if (photo.alt.length <= 300 && bytes < 10_000_000 && width * height < 36_152_320) selected.linkedin ??= photo;
-    if (photo.alt.length <= 1000 && bytes <= 5_000_000 && width <= 8192 && height <= 8192) selected.x ??= photo;
-    if (extension === "jpg" && width >= 320 && bytes <= 8_000_000 && ratio >= 0.8 && ratio <= 1.91) {
-      selected.instagram ??= photo;
+    if ((linkedinGallery || !selected.linkedin.length) && photo.alt.length <= 300 && bytes < 10_000_000 && width * height < 36_152_320) {
+      selected.linkedin.push(photo);
     }
-    if (selected.linkedin && selected.x && selected.instagram) break;
+    if (photo.alt.length <= 1000 && bytes <= 5_000_000 && width <= 8192 && height <= 8192) selected.x.push(photo);
+    if (extension === "jpg" && width >= 320 && bytes <= 8_000_000 && ratio >= 0.8 && ratio <= 1.91) {
+      selected.instagram.push(photo);
+    }
   }
   const text = article
     .split(/<\/?(?:p|h[1-6]|li|ul|ol|blockquote|pre|figure|figcaption|table|tr|details|summary|div)(?:\s[^>]*)?>|<(?:br|hr)\s*\/?>/gi)
@@ -30,10 +37,15 @@ export function socialCandidate(post, article, media, site) {
     .filter(Boolean)
     .join("\n\n");
   const updatedAt = post.updatedAt ?? post.createdAt;
-  const { instagram: image = coverImage(site), ...images } = selected;
+  const image = selected.instagram[0] ?? coverImage(site);
+  const images = Object.fromEntries(["linkedin", "x"].filter((channel) => selected[channel].length)
+    .map((channel) => [channel, selected[channel][0]]));
+  const galleries = Object.fromEntries(Object.entries(selected).filter(([, photos]) => photos.length > 1));
   return {
     number: post.number, title: post.title, text, summary: post.summary, url: site + post.path, updatedAt, image,
     ...(Object.keys(images).length && { images }),
+    ...(Object.keys(galleries).length && { galleries }),
+    ...(linkedinGallery && { linkedinGallery }),
   };
 }
 
@@ -101,6 +113,7 @@ export function announcements(post) {
   const article = [title, text].filter(Boolean).join("\n\n");
   const link = "\n\n" + post.url;
   const bio = "\n\nRead it via the R&D link in my bio.";
+  const linkedInPhotos = post.galleries?.linkedin ?? (post.images?.linkedin ? [post.images.linkedin] : []);
   return {
     // Buffer counts the LinkedIn link as 24 characters and the two newlines as two.
     linkedin: {
@@ -111,10 +124,17 @@ export function announcements(post) {
         ...(post.summary && { description: post.summary }),
         ...(post.images?.linkedin && { thumbnail: { url: post.images.linkedin.url } }),
       },
+      ...(post.linkedinGallery && linkedInPhotos.length && { photos: linkedInPhotos }),
     },
     // X counts the article link as 23 characters and the newline as one.
-    x: { text: shorten(article, 280 - 24, xWeight, 23) + "\n" + post.url, ...(post.images?.x && { image: post.images.x }) },
-    instagram: { text: shorten(article, 2196 - instagramWeight(bio), instagramWeight) + bio, image: post.image },
+    x: {
+      text: shorten(article, 280 - 24, xWeight, 23) + "\n" + post.url,
+      ...(post.galleries?.x ? { photos: post.galleries.x } : post.images?.x && { image: post.images.x }),
+    },
+    instagram: {
+      text: shorten(article, 2196 - instagramWeight(bio), instagramWeight) + bio,
+      ...(post.galleries?.instagram ? { photos: post.galleries.instagram } : { image: post.image }),
+    },
   };
 }
 
@@ -141,8 +161,13 @@ export async function runSocial({ posts, enabled, eligible, loadState, prepare, 
         continue;
       }
 
-      const firstCheck = await eligible(post);
+      const firstCheck = await eligible(post, channel);
       if (firstCheck !== "ready") {
+        if (firstCheck === WAIT_FOR_GALLERY) {
+          report(post, channel, firstCheck);
+          complete = false;
+          continue;
+        }
         report(post, null, firstCheck);
         if (firstCheck === "waiting for live page") complete = false;
         break;
@@ -160,7 +185,7 @@ export async function runSocial({ posts, enabled, eligible, loadState, prepare, 
       }
       // Persist the claim before Buffer can accept anything. A crash or timeout leaves it for review.
       await state.save(channel, { ...attempt, status: "pending" });
-      const recheck = () => eligible(post).catch(() => "eligibility check failed");
+      const recheck = () => eligible(post, channel).catch(() => "eligibility check failed");
       const eligibility = await recheck();
       let result = { status: "not_sent", reason: eligibility };
       if (eligibility === "ready") {
@@ -176,6 +201,10 @@ export async function runSocial({ posts, enabled, eligible, loadState, prepare, 
       if (result.status === "not_sent") {
         // This claim is safe to reuse if a later deployment is eligible.
         report(post, channel, result.reason);
+        if (result.reason === WAIT_FOR_GALLERY) {
+          complete = false;
+          continue;
+        }
         if (["waiting for live page", "eligibility check failed"].includes(result.reason)) complete = false;
         break;
       }

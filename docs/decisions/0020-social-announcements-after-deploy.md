@@ -57,3 +57,13 @@ without a thumbnail after rechecking the article's publishing eligibility. A tem
 eligibility failure leaves the claim reusable. X uses native photo attachments and can read
 the article's preview metadata from ADR 0011. Instagram's photo or cover and bio prompt apply to its feed
 announcements. [Buffer link attachments](https://developers.buffer.com/guides/hosting-media.html) · [Buffer Instagram publishing guidance](https://support.buffer.com/articles/scheduling-instagram-posts-reels-stories-and-notifications-3XA98S9Q5p)
+
+## Amendment (2026-11-29, task 0014)
+
+Social manifests can carry ordered lists of eligible, content-addressed author photos.
+The publisher keeps the first instance of each photo, filters unreachable assets before
+sending, and caps single-post galleries at four for X and 20 for Instagram and LinkedIn.
+The extra `share: linkedin-gallery` label selects the LinkedIn photo format. It is rechecked
+on the live discussion before sending. A gallery with no available photos uses the
+channel's existing fallback. The publisher reads older single-photo manifests and retains
+the per-article, per-channel publishing claims. [X posting limits](https://help.x.com/en/using-x/how-to-post) · [Buffer media limits](https://support.buffer.com/articles/attaching-images-videos-and-other-media-to-your-posts-eudySt0TnS) · [Buffer link attachments](https://developers.buffer.com/guides/hosting-media.html)

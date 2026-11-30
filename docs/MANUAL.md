@@ -104,21 +104,24 @@ For posts that argue a view, rants included, open the discussion and pick the **
 
 ## Announce an R&D post on social media
 
-The `share: social` label opts one of your R&D articles into an announcement on LinkedIn, X and Instagram.
-The **Social announcements** workflow starts after Pages deploys. LinkedIn and X link to the
-article. Instagram points readers to the R&D link in your bio and uses the article's first compatible
-JPEG (at least 320 pixels wide, up to 8 MB, and between 4:5 and 1.91:1). If the JPEG is incompatible
-or unavailable when publishing, Instagram uses the site's R&D card.
+The `share: social` label opts an R&D article into announcements on LinkedIn, X, and Instagram.
+To use a photo post on LinkedIn, add `share: linkedin-gallery` before or alongside `share: social`.
+The **Social announcements** workflow starts after Pages deploys. It uses the author's compatible
+photos in article order, skipping duplicates and unavailable files. Put the photo you want featured first.
 
-LinkedIn publishes a clickable card with the article title, excerpt, and URL. Its optional thumbnail
-uses the first compatible JPEG or PNG under 10 MB and under 36,152,320 pixels with alt text up to 300
-characters. If that file is unavailable, the publisher sends the card without a thumbnail.
-If Buffer explicitly rejects the thumbnail before creating the post, the publisher can retry once
-without it while the article remains eligible.
-Buffer's LinkedIn thumbnail field takes an image URL. The article's alt text remains on the site.
-X attaches the first compatible JPEG or PNG up to 5 MB and up to 8192 pixels on either side with alt text
-up to 1,000 characters. An unavailable image leaves the text and link. Both channels keep the article
-link in the post text.
+- **LinkedIn** uses a clickable card by default. With the gallery label it attaches up to 20 JPEGs
+  or PNGs and keeps the article link in the post text. The existing limits are under 10 MB and under
+  36,152,320 pixels, with alt text up to 300 characters. If no photo is available, LinkedIn uses the
+  article card. Buffer's card thumbnail field accepts a URL. Uploaded photos carry their alt text.
+- **X** attaches up to four JPEGs or PNGs, each up to 5 MB and up to 8192 pixels per side, with
+  alt text up to 1,000 characters. The article link stays in the post. If no photo qualifies, it
+  publishes the text and link.
+- **Instagram** uses up to 20 JPEGs, each at least 320 px wide, up to 8 MB, and between 4:5 and
+  1.91:1. With two or more photos, the first sets the carousel's aspect ratio. If no photo qualifies,
+  it uses the branded R&D cover. The caption points to the R&D link in your bio.
+
+The workflow preview lists the format and selected photos. Published channels are tracked per
+article, so changing labels later does not resend an announcement.
 
 Instagram feed announcements use the link-in-bio prompt. To link straight to an article from
 a Story, add its URL using the link sticker in the Instagram app.
