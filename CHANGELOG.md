@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-01 (round 45) · Publish Studio jobs in the Pacific morning (task 0025, ADR 0022)
+
+**Asked.** "Make it 5:00 AM and that would be good."
+
+**Changed.** The workflow targets 5:00 a.m. Pacific year-round. Scheduled sends may start before noon Pacific, and a run that reaches noon with an unsent claim releases it. Manual publishing and the UTC daily cap keep their existing behavior.
+
+**Changed after the review.** Documented the recovery path if GitHub rejects the release of an unsent claim at noon.
+
+**Checked.** Mocked tests cover the Pacific boundaries in winter and summer, manual dispatch, UTC quota reset and releasing a claim at noon. Offline ran 353 tests (350 passed, two skipped, one todo), fixture ran 378 (377 passed, one todo), and live ran 378 (375 passed, two skipped, one todo). JavaScript totaled 19,671 bytes gzipped and the largest page about 142 KB. No live Discord messages were sent.
+
 ## 2026-11-30 (round 44) · Send Studio job digests as Amodeus (task 0024, ADR 0022)
 
 **Asked.** "Can you make it so amodeus posts the jobs instead of the app bots?"

@@ -2,7 +2,8 @@ name: Studio job feeds
 
 on:
   schedule:
-    - cron: '23 16 * * *'
+    - cron: '0 5 * * *'
+      timezone: 'America/Los_Angeles'
   workflow_dispatch:
     inputs:
       current_openings:
