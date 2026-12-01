@@ -4,7 +4,7 @@
 - **Requirements:** R-17
 - **Decisions:** ADR 0022
 - **Model:** main session
-- **PR:** pending
+- **PR:** [#58](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/58)
 
 ## Goal
 Automatic Studio job messages arrive during Pacific mornings.
