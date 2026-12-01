@@ -145,6 +145,7 @@ function publisher(t, {
   return {
     requests, writes, posts, reports,
     run: (env = liveEnv) => runStudioJobs(env, { fetch, report: (line) => reports.push(line), now: () => date }),
+    setTime: (time) => { date = new Date(time); },
     nextDay: () => { date = new Date(date.getTime() + 86_400_000); },
     get state() { return state; },
   };
@@ -756,4 +757,82 @@ test("regular digests still deduplicate jobs from a withdrawn kickoff (task 0024
   assert.equal(await mock.run(), true);
   assert.deepEqual(mock.posts.map(({ claims }) => claims.at(-1).keys), [[riot + ":2"]]);
   assert.deepEqual(mock.state.deliveries[0], withdrawn);
+});
+
+test("scheduled digests reach both channels only from 5 a.m. to noon Pacific in winter and summer (task 0025)", async (t) => {
+  const listings = {
+    [riot]: snapshot([job(riot, 1, "Software Engineer")]),
+    [naughtyDog]: snapshot([job(naughtyDog, 1, "Junior Technical Artist")]),
+  };
+  for (const [season, date, beforeStart, start, beforeNoon, noon] of [
+    ["winter", "2026-01-15", "12:59:59.999", "13:00:00", "19:59:59.999", "20:00:00"],
+    ["summer", "2026-07-15", "11:59:59.999", "12:00:00", "18:59:59.999", "19:00:00"],
+  ]) {
+    for (const [pacificTime, utcTime, canPost] of [
+      ["4:59:59.999 a.m.", beforeStart, false],
+      ["5 a.m.", start, true],
+      ["11:59:59.999 a.m.", beforeNoon, true],
+      ["noon", noon, false],
+    ]) {
+      await t.test(`${season} at ${pacificTime}`, async (t) => {
+        const mock = publisher(t, { listings, seeded: true });
+        mock.setTime(`${date}T${utcTime}Z`);
+
+        assert.equal(await mock.run(), true);
+        assert.deepEqual(mock.posts.map(({ feed }) => feed), canPost ? ["software", "technicalArt"] : []);
+        if (!canPost) {
+          assert.deepEqual(mock.requests, []);
+          assert.match(mock.reports.join("\n"), /outside the .* Pacific posting window/);
+        }
+      });
+    }
+  }
+});
+
+test("manual dispatch posts off-hours and its daily cap resets at UTC midnight (task 0025)", async (t) => {
+  const manualEnv = { ...liveEnv, GITHUB_EVENT_NAME: "workflow_dispatch" };
+  const first = job(riot, 1, "Software Engineer");
+  const second = job(riot, 2, "Gameplay Programmer");
+  const listings = { [riot]: snapshot([first]) };
+  const mock = publisher(t, { listings, seeded: true });
+
+  mock.setTime("2026-07-15T23:00:00Z"); // 4 p.m. Pacific
+  assert.equal(await mock.run(manualEnv), true);
+  assert.equal(mock.posts.length, 1);
+
+  listings[riot] = snapshot([first, second]);
+  mock.setTime("2026-07-15T23:59:59.999Z");
+  assert.equal(await mock.run(manualEnv), true);
+  assert.equal(mock.posts.length, 1);
+  assert.ok(mock.reports.includes("#software-jobs: daily digest already sent"));
+
+  mock.setTime("2026-07-16T00:00:00Z"); // Still July 15 in Pacific time.
+  assert.equal(await mock.run(manualEnv), true);
+  assert.equal(mock.posts.length, 2);
+  assert.deepEqual(mock.state.deliveries.map(({ keys }) => keys), [[riot + ":1"], [riot + ":2"]]);
+});
+
+test("a scheduled digest delayed until noon releases its claim and can post the next morning (task 0025)", async (t) => {
+  let preflights = 0;
+  const mock = publisher(t, {
+    seeded: true,
+    listings: { [riot]: snapshot([job(riot, 1, "Software Engineer")]) },
+    metadata: { software: () => {
+      // Cross noon during the destination check after the pending claim is saved.
+      if (++preflights === 2) mock.setTime("2026-07-15T19:00:00Z");
+    } },
+  });
+
+  mock.setTime("2026-07-15T18:59:59.999Z");
+  assert.equal(await mock.run(), true);
+  assert.deepEqual(mock.posts, []);
+  assert.deepEqual(mock.writes.map(({ state }) => state.deliveries.map(({ status }) => status)), [["pending"], []]);
+  assert.deepEqual(mock.state, seededState);
+
+  mock.setTime("2026-07-16T12:00:00Z");
+  assert.equal(await mock.run(), true);
+  assert.deepEqual(mock.posts.map(({ feed }) => feed), ["software"]);
+  assert.deepEqual(mock.state.deliveries.map(({ keys, status }) => ({ keys, status })), [
+    { keys: [riot + ":1"], status: "sent" },
+  ]);
 });

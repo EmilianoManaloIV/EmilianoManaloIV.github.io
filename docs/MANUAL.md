@@ -283,8 +283,10 @@ Remove the variable to return shared articles to mention-free webhook delivery.
 
 ### Set up the Studio job feeds
 
-**Studio job feeds** runs daily around 16:23 UTC. You can also run it manually
-on `main`. By default the log shows up to five matches for each channel from
+**Studio job feeds** is scheduled daily at 5:00 a.m. Pacific, including daylight
+saving time. If GitHub delays a run outside the 5:00 a.m. to noon Pacific
+window, it skips automatic posting. You can run it manually on `main` at any
+time, subject to the same UTC daily limit. By default the log shows up to five matches for each channel from
 Riot Games, Naughty Dog, Sony Interactive Entertainment, Scopely, Crystal
 Dynamics, and Absurd Ventures. It prioritizes internships, junior roles, and
 new-grad openings in Los Angeles, Orange County, or explicitly U.S.-remote
@@ -311,7 +313,9 @@ channel and message ID, check there. For a missing receipt, review the intended
 channel for the digest. If the claim predates the Amodeus cutover or the sender
 is unknown, also check the old webhook and its possible destinations. If delivery is confirmed, keep the claim and record `status`
 as `sent`, the Discord `messageId`, and `deliveredAt` as an ISO UTC timestamp.
-Leave an uncertain delivery pending. As part of the Amodeus cutover, only the
+Leave an uncertain delivery pending. If a scheduled run fails to release an
+unsent claim at noon, check the run log and the channel before clearing it.
+As part of the Amodeus cutover, only the
 two original webhook receipts noted in task 0024 can be withdrawn. Retain each
 entry and record the confirmed withdrawal time in `withdrawnAt` as an ISO UTC timestamp. Run the
 current-openings option after the original delivery day in UTC. The withdrawn

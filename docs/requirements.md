@@ -53,7 +53,8 @@ it so. These were back-filled from `CLAUDE.md` and ADRs 0001 to 0017 when the pr
   for Los Angeles, Orange County, and explicitly U.S.-remote roles. A daily preview or digest puts
   early-career opportunities first. The owner can request one digest of current openings per channel
   within the same daily limit. Amodeus sends each digest without mentioning members or roles
-  (tasks 0020, 0023 and 0024, ADR 0022).
+  (tasks 0020, 0023 and 0024, ADR 0022). Automatic digests target 5:00 a.m. Pacific and
+  only begin sending before noon in that morning window (task 0025, ADR 0022).
 
 ## Qualities
 - **Q-01** Zero dependencies: no npm packages, frameworks, CDNs, or external stylesheet, script or font

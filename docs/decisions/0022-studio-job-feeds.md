@@ -65,3 +65,11 @@ A one-time replacement after the owner deletes the two webhook messages
 requires an explicit repair of only those receipts and retains their
 audit history. [Discord message API](https://docs.discord.com/developers/resources/message#create-message)
 [Discord channel permissions](https://docs.discord.com/developers/topics/permissions#permission-overwrites)
+
+## Amendment (2026-12-01, task 0025)
+
+Schedule job digests at 5:00 a.m. America/Los_Angeles. GitHub Actions uses
+an IANA time zone and can delay scheduled runs. The publisher limits
+scheduled sends to 5:00 a.m. through 11:59 a.m. Pacific, so a late run
+does not post that evening. Manual dispatch and the per-UTC-day
+delivery cap keep their current behavior. [GitHub Actions schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)

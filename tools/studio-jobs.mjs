@@ -230,6 +230,15 @@ async function sendDigest(request, headers, channel, content) {
     verifiedAuthor: message.author?.id === AMODEUS && message.author.bot === true && !message.webhook_id };
 }
 
+const pacificHour = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Los_Angeles", hour: "2-digit", hourCycle: "h23",
+});
+
+function inMorningWindow(date) {
+  const hour = Number(pacificHour.format(date));
+  return hour >= 5 && hour < 12;
+}
+
 // Preview only reads the public boards. The request and report hooks support isolated tests.
 export async function runStudioJobs(env, { fetch = globalThis.fetch, report = console.log, now = () => new Date() } = {}) {
   const live = env.STUDIO_JOBS_PUBLISH === "true";
@@ -238,6 +247,11 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
     throw new JobFeedError("The current-openings edition requires a manually dispatched workflow");
   }
   const discordHeaders = live ? liveDiscordHeaders(env) : null;
+  const scheduled = live && env.GITHUB_EVENT_NAME === "schedule";
+  if (scheduled && !inMorningWindow(now())) {
+    report("Studio jobs: outside the 5 a.m. to noon Pacific posting window");
+    return true;
+  }
   const request = http(fetch);
   const snapshots = [];
   let ok = true;
@@ -328,6 +342,12 @@ export async function runStudioJobs(env, { fetch = globalThis.fetch, report = co
       report(`#${channel}: ${error instanceof JobFeedError ? error.message : "destination unverified"}`);
       ok = false;
       continue;
+    }
+    if (scheduled && !inMorningWindow(now())) {
+      state.deliveries.pop();
+      await save(`Release unsent Studio digest for ${channel}`);
+      report("Studio jobs: the Pacific morning posting window closed before sending");
+      break;
     }
     try {
       const receipt = await sendDigest(request, discordHeaders, channelId, content);
