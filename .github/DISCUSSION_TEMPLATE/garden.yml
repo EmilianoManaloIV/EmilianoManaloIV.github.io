@@ -1,8 +1,9 @@
+labels: ["garden: publish"]
 body:
   - type: markdown
     attributes:
       value: |
-        Write your Garden entry here. Add the garden: publish label when ready for the website. Discussions are public on GitHub.
+        Starting this public Discussion submits your entry for publication on your Garden. Keep private drafts offline. Social announcements are optional.
   - type: dropdown
     id: entry-type
     attributes:

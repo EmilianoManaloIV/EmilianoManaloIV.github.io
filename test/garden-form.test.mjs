@@ -85,10 +85,12 @@ test("Published forms render linked writing, export portable Markdown and share 
     cpSync(join(root, name), join(temp, name), { recursive: true });
   }
   const body = form(fields);
+  const template = readFileSync(join(root, ".github/DISCUSSION_TEMPLATE/garden.yml"), "utf8");
+  const defaultLabels = JSON.parse(/^labels:[ \t]*(\[.*\])[ \t]*\r?$/m.exec(template)?.[1] ?? "[]");
   const discussions = [
     fixture.discussions[1], // Existing front matter entry targeted by the form's wiki link.
     discussion(301, body, [publish, "share: discord"]),
-    discussion(302, body), discussion(303, body, ["share: social"]),
+    discussion(302, body, defaultLabels), discussion(303, body, ["share: social"]),
     { ...discussion(304, body, [publish, "share: social"]), author: { login: "visitor" } },
     discussion(305, body, [publish, "share: social"]),
   ];
@@ -113,7 +115,6 @@ test("Published forms render linked writing, export portable Markdown and share 
     [undefined, "HtTpS://example.org/field", undefined, "https://example.org/field"],
     ["book", "Field handbook", undefined, undefined], [undefined, "Unkeyed field notes", undefined, undefined],
   ]);
-  assert.match(read("garden/discussion-302/index.html"), /Form entry 302/);
   for (const n of [303, 304]) {
     assert.equal(existsSync(join(temp, "_site/garden/discussion-" + n)), false);
     for (const page of ["garden/index.html", "garden/search/index.html", "garden/feed.xml", "sitemap.xml"]) {
@@ -121,6 +122,11 @@ test("Published forms render linked writing, export portable Markdown and share 
     }
   }
   const manifest = JSON.parse(readFileSync(join(temp, "social.json"), "utf8")).sort((a, b) => a.number - b.number);
+  await t.test("Submitting the Garden form with its default labels publishes the entry without a social handoff (task 0029)", () => {
+    assert.deepEqual(defaultLabels, [publish]);
+    assert.match(read("garden/discussion-302/index.html"), /<h1>Form entry 302<\/h1>/);
+    assert.equal(manifest.some((post) => post.number === 302), false);
+  });
   assert.deepEqual(manifest.map((post) => [post.number, post.kind, post.gardenId, post.slug, post.gardenDiscussionSource,
     post.discord, post.buffer !== false]), [
     [301, "garden", "discussion-301", "discussion-301", true, true, false],
