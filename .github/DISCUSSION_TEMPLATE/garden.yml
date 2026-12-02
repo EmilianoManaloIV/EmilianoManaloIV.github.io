@@ -1,0 +1,63 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write your Garden entry here. Add the garden: publish label when ready for the website. Discussions are public on GitHub.
+  - type: dropdown
+    id: entry-type
+    attributes:
+      label: Entry type
+      options:
+        - Essay
+        - Evergreen note
+        - Research note
+        - Field note
+        - Literature review
+        - Book annotation
+        - Aphorism
+        - Technical experiment
+        - Philosophical inquiry
+        - Thought experiment
+        - Design pattern
+        - Open question
+        - Creative work
+        - Interactive explanation
+        - Project reflection
+        - Bibliography
+      default: 2
+    validations:
+      required: true
+  - type: dropdown
+    id: growth-stage
+    attributes:
+      label: Growth stage
+      options:
+        - Seed
+        - Developing
+        - Evergreen
+        - Dormant
+        - Reconsidered
+        - Retracted
+      default: 0
+    validations:
+      required: true
+  - type: input
+    id: topics
+    attributes:
+      label: Topics
+      description: Separate topics with commas.
+      placeholder: HCI, accessibility, technical art
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: |
+        Enter one citation, HTTPS link, or DOI per line. Optionally start a line with [key] and cite it in your writing with [@key]. Use lowercase letters, digits, and hyphens for keys.
+      placeholder: "[sample] https://example.org/article"
+  - type: textarea
+    id: writing
+    attributes:
+      label: Writing
+      description: Write in Markdown. Headings, citations, and Garden links are welcome.
+    validations:
+      required: true

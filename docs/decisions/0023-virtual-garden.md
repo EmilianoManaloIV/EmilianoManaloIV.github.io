@@ -18,3 +18,7 @@ Build static pages from an explicit repository publication folder and owner-auth
 ## Consequences
 
 The site remains portable. Authors keep private drafts outside the public repository and public Discussions. Markdown has a documented subset. The publishing switch is separate from publication to the website.
+
+## Garden Discussion form (task 0027)
+
+Accept GitHub’s category form Markdown alongside existing JSON front matter. The form captures editorial choices and the build derives the title, creation date and stable number-based identity. Publication and external sharing remain separate label decisions. A browser-side editor would require a second authoring surface. See [GitHub Discussion form syntax](https://docs.github.com/en/discussions/managing-discussions-for-your-community/syntax-for-discussion-category-forms).

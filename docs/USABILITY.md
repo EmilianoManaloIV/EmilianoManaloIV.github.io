@@ -57,3 +57,5 @@ task 0001 were back-filled from the pull requests that fixed them (ADR 0018) and
 | Problem | Fixed by |
 | --- | --- |
 | Readers need a route through ideas and a way to understand their status. | Topic, type and trail indexes, backlinks, authored revision histories, separate growth and epistemic status, and notes with return links. Search enhances an ordinary list of public entries. |
+
+Garden authors can focus on their writing using the category form. Type and stage have defaults, and GitHub supplies the permanent identity and date (task 0027).

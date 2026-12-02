@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-02 (round 47) · Write Garden entries with a form (task 0027, ADR 0023)
+
+**Asked.** “Where I can have a drop down for my types. Automatically fill things I don’t have to.”
+
+**Added.** Garden Discussions offer type and stage dropdowns, comma-separated topics, a source list and a Markdown writing area. The builder derives a stable address and creation date from GitHub. Existing front matter and the separate website and announcement opt-ins still work.
+
+**Changed after the review.** Normalize mixed-case HTTPS schemes for citation links while preserving their spelling in the displayed citation. A fixture exercises both values.
+
+**Checked.** Five new tests exercise defaults, validation, export, rendering and publication controls. Offline ran 379 tests (376 passed, two skipped, one todo), fixture ran 404 (403 passed, one todo), and live ran 404 (401 passed, two skipped, one todo). The offline build measured 20,701 bytes of gzipped JavaScript. The largest live page was 143 KB gzipped. Form submissions and announcements were simulated locally.
+
 ## 2026-12-02 (round 46) · Open the Virtual Garden (task 0026, ADR 0023)
 
 **Asked.** "Objective: Evolve My Virtual Garden into an Independent Intellectual Space." "Make sure to support the posting systems already defined in the website, GitHub, Discord, etc."
