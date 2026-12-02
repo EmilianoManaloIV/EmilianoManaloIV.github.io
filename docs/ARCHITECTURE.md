@@ -57,3 +57,5 @@ three are optional: without JavaScript the pages read the same, minus motion.
 | Announcements | [tools/social.mjs](../tools/social.mjs) builds the existing handoff. [tools/publish-social.mjs](../tools/publish-social.mjs) revalidates the live page and opt-in, sends over Buffer or Amodeus, and claims a delivery by Garden ID and destination. | ADRs 0020–0023 |
 
 The Garden category form in `.github/DISCUSSION_TEMPLATE/garden.yml` emits Markdown headings. The parser maps its answers and GitHub metadata into the same validated content model as front matter (task 0027, ADR 0023).
+
+The R&D and Projects templates in `.github/DISCUSSION_TEMPLATE/` feed `tools/writing-form.mjs`. It separates metadata from GitHub-rendered writing before the build creates pages, cards and announcement candidates (task 0028).

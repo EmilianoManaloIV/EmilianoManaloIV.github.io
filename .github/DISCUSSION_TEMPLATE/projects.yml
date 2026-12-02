@@ -1,0 +1,18 @@
+body:
+  - type: input
+    id: url
+    attributes:
+      label: Project URL
+      description: Optional HTTPS address for the project button.
+  - type: input
+    id: description
+    attributes:
+      label: Project description
+      description: Optional plain-text sentence for the project card. Leave blank to use the opening paragraph.
+  - type: textarea
+    id: writing
+    attributes:
+      label: Write-up
+      description: Describe the project in Markdown and attach photos or clips here.
+    validations:
+      required: true

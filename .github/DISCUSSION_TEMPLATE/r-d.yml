@@ -1,0 +1,13 @@
+body:
+  - type: input
+    id: summary
+    attributes:
+      label: R&D summary
+      description: Optional plain-text introduction for the R&D listing. Leave blank to use the opening paragraph.
+  - type: textarea
+    id: article
+    attributes:
+      label: Article
+      description: Write in Markdown and attach photos or clips here.
+    validations:
+      required: true

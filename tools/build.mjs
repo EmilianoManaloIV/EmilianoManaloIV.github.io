@@ -12,6 +12,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import * as r from "./render.mjs";
+import { discussionArticle } from "./writing-form.mjs";
 import * as garden from "./garden.mjs";
 import { qrSvg } from "./qr.mjs";
 import {
@@ -379,13 +380,12 @@ async function build() {
     const path = r.postPath(d);
     const dir = join(out, path);
     const comments = d.comments?.nodes ?? [];
-    const body = r.sanitize(d.bodyHTML, { article: true });
-    const plainBody = r.sanitize(d.bodyHTML);
+    const { richBody: body, body: plainBody, summary } = discussionArticle(d);
     const thread = r.renderComments(comments);
     const media = await downloadMedia(body + thread, dir, fixtureMedia);
     const article = localize(body, media);
     const commentCount = r.countComments(comments);
-    const post = { ...d, path, summary: r.summary(plainBody, { skipEmpty: true }), minutes: r.readingMinutes(plainBody), commentCount };
+    const post = { ...d, path, summary, minutes: r.readingMinutes(plainBody), commentCount };
     const page = r.fill(template, {
       title: r.escapeHtml(d.title),
       description: r.escapeHtml(post.summary),
@@ -416,8 +416,7 @@ async function build() {
     const path = r.projectPath(d);
     const dir = join(out, path);
     const comments = d.comments?.nodes ?? [];
-    const { href: link, body } = r.extractLink(r.sanitize(d.bodyHTML));
-    const { body: richBody } = r.extractLink(r.sanitize(d.bodyHTML, { article: true }));
+    const { link, body, richBody, summary } = discussionArticle(d, true);
     const thread = r.renderComments(comments);
     const media = await downloadMedia(body + thread, dir, fixtureMedia);
     const skills = r.skillsOf(d);
@@ -430,7 +429,7 @@ async function build() {
       path,
       link,
       skills,
-      summary: r.summary(body),
+      summary,
       minutes: r.readingMinutes(body),
       media: first ? { src: `${path}${first.file}`, width: first.width, height: first.height, clip: first.clip } : null,
     };

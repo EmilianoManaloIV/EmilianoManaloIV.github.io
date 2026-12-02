@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-02 (round 48) · Write posts and projects with forms (task 0028, ADRs 0005 and 0006)
+
+**Asked.** “Alright, implement the follow up.”
+
+**Added.** R&D authors can enter a separate listing summary. Project authors can paste a button URL and enter card text. Both forms take Markdown and attachments. Existing GitHub labels control skills, opinion and external announcements.
+
+**Changed after the review.** Pre-form Discussions keep headings that happen to match a prompt. Metadata rendered as a list can no longer leak prompts into the article. Explicit summaries preserve literal entity text and can quote a field heading.
+
+**Checked.** A local fixture exercises both native forms and freeform submissions, omitted fields, project buttons, skills, comments, multiple photos and social previews. Offline ran 393 tests (390 passed, two skipped, one todo), fixture ran 418 (417 passed, one todo), and live ran 418 (415 passed, two skipped, one todo). Live JavaScript measured 20,701 bytes gzipped and the largest page was 143 KB. All 19 HTML pages built with current Discussions matched the main branch byte for byte.
+
 ## 2026-12-02 (round 47) · Write Garden entries with a form (task 0027, ADR 0023)
 
 **Asked.** “Where I can have a drop down for my types. Automatically fill things I don’t have to.”

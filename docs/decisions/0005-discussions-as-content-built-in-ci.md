@@ -77,3 +77,7 @@ namespaces, and fragment links must resolve to one of those targets. Code and
 tables use keyboard-accessible overflow regions so surrounding prose can
 reflow. The design uses the existing HTML build and the visitor allowlist.
 [Morkes and Nielsen's technical web study](https://www.nngroup.com/articles/applying-writing-guidelines-web-pages/) · [W3C heading guidance](https://www.w3.org/WAI/tutorials/page-structure/headings/) · [W3C reflow guidance](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+
+## Category form amendment (task 0028)
+
+The native R&D form supplies an optional plain-text summary and a required Markdown Article. The build uses GitHub-rendered article HTML for the site and announcements. Freeform posts keep their original behavior. [GitHub discussion forms](https://docs.github.com/en/discussions/managing-discussions-for-your-community/syntax-for-discussion-category-forms).
