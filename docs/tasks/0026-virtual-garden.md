@@ -4,6 +4,7 @@
 - **Requirements:** R-18, Q-01–Q-03
 - **Decisions:** ADR 0023
 - **Model:** main session
+- **PR:** [#59](https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/pull/59)
 
 ## Goal
 
