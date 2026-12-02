@@ -417,7 +417,11 @@ The hourly rebuild pauses after 60 days without any activity in the repository. 
 
 ## Virtual Garden
 
-To publish from GitHub, create an announcement-style Discussion category named **Garden** and a label named **garden: publish**. Write the Discussion from the site owner's account and apply the label when ready. Put the front matter below at the start of the Discussion body. Use the GitHub editor's Write tab for the source. To publish from Git, place a Markdown file under **content/garden/published/** and use the usual site PR workflow. Keep private drafts outside the public repository and public Discussions. An unlabeled Discussion is still readable on GitHub.
+Open **Discussions → New discussion → Garden** on GitHub. Enter a title, leave **Research note** and **Seed** selected or choose another type and stage, and write in the **Writing** box. Add optional comma-separated **Topics**. Under **Sources**, enter one formatted citation, HTTPS URL or DOI per line. For a citation with a return link, give the source a key, for example **[survey] 10.1145/1234567**, and write **[@survey]** at the relevant passage. Use your actual source details.
+
+GitHub supplies the title, Discussion number and creation date. The number gives the entry a permanent address such as **/garden/discussion-123/**. After submission, edit the Markdown answers under their original headings. Keep **Writing** last. Apply **garden: publish** when ready for the website. External sharing has its own labels. An unlabeled Discussion is still public on GitHub.
+
+For advanced metadata or offline authoring, use the front matter below in **content/garden/published/**. Existing front-matter Discussions remain supported. Keep private drafts outside the public repository and public Discussions.
 
 ~~~markdown
 ---

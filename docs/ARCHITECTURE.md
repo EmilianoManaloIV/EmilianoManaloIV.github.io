@@ -55,3 +55,5 @@ three are optional: without JavaScript the pages read the same, minus motion.
 | --- | --- | --- |
 | Publication and discovery | [tools/garden.mjs](../tools/garden.mjs) parses and validates portable notes, builds a public identity map, renders entries and resolves relationships. [tools/build.mjs](../tools/build.mjs) localizes attachments and emits pages, Markdown and Atom. [js/gardensearch.js](../js/gardensearch.js) filters the static public index in memory. | ADR 0023, task 0026 |
 | Announcements | [tools/social.mjs](../tools/social.mjs) builds the existing handoff. [tools/publish-social.mjs](../tools/publish-social.mjs) revalidates the live page and opt-in, sends over Buffer or Amodeus, and claims a delivery by Garden ID and destination. | ADRs 0020–0023 |
+
+The Garden category form in `.github/DISCUSSION_TEMPLATE/garden.yml` emits Markdown headings. The parser maps its answers and GitHub metadata into the same validated content model as front matter (task 0027, ADR 0023).

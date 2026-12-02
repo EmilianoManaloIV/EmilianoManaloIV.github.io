@@ -22,11 +22,63 @@ const components = ["Epigraph", "Marginalia", "Sidenote", "Endnote", "Postscript
 
 const safeUrl = (s) => typeof s === "string" && !/[\s\\\u0000-\u001f]/.test(s) &&
   /^(?:https:\/\/[^/]|\/(?!\/))/.test(s);
+function formReference(line) {
+  const keyed = /^\[([^\]]+)\](?:\s+|$)(.*)$/.exec(line);
+  const title = (keyed ? keyed[2] : line).trim();
+  if (!title || (keyed && !validKey(keyed[1]))) throw new Error("invalid Garden source key or empty citation");
+  const ref = keyed ? { id: keyed[1], title } : { title };
+  if (/^https:\/\/\S+$/i.test(title)) ref.url = "https://" + title.slice(8);
+  else if (/^10\.\d+\/\S+$/.test(title)) ref.doi = title;
+  return ref;
+}
+
+// GitHub saves form answers under level-three headings. Everything after Writing
+// belongs to the author, even if it contains another form heading (task 0027).
+function formEntry(source, discussion) {
+  const lines = source.replace(/\r\n/g, "\n").trimStart().split("\n");
+  const labels = ["Entry type", "Growth stage", "Topics", "Sources", "Writing"];
+  let previous = -1;
+  const fields = new Map();
+  for (const [i, line] of lines.entries()) {
+    const field = /^### (Entry type|Growth stage|Topics|Sources|Writing)\s*$/.exec(line)?.[1];
+    if (field) {
+      const index = labels.indexOf(field);
+      if (index <= previous) throw new Error("Garden form fields are repeated or out of order");
+      previous = index;
+      fields.set(field, []);
+      if (field === "Writing") {
+        fields.set(field, lines.slice(i + 1));
+        break;
+      }
+    } else if (previous >= 0) fields.get(labels[previous]).push(line);
+    else throw new Error("expected Garden form headings or JSON front matter");
+  }
+  const answer = (field) => {
+    const text = (fields.get(field) ?? []).join("\n").trim();
+    return text === "_No response_" ? "" : text;
+  };
+  if (!answer("Writing")) throw new Error("Garden form requires Writing");
+  if (!Number.isSafeInteger(discussion.number) || discussion.number < 1) throw new Error("missing Discussion number");
+  const topics = new Map();
+  for (const topic of answer("Topics").split(",").map((s) => s.trim()).filter(Boolean)) {
+    if (!topics.has(topic.toLowerCase())) topics.set(topic.toLowerCase(), topic);
+  }
+  return { metadata: { id: "discussion-" + discussion.number, visibility: "published",
+    created: discussion.createdAt?.slice(0, 10), type: answer("Entry type") || "Research note",
+    stage: answer("Growth stage") || "Seed", topics: [...topics.values()],
+    references: answer("Sources").split("\n").map((s) => s.trim()).filter(Boolean).map(formReference) },
+    body: answer("Writing") };
+}
+
 export function parseEntry(source, discussion) {
   const parts = /^---\r?\n([\s\S]+?)\r?\n---\r?\n([\s\S]*)$/.exec(source);
-  if (!parts) throw new Error("expected JSON front matter between --- lines");
-  let m;
-  try { m = JSON.parse(parts[1]); } catch { throw new Error("front matter must be valid JSON"); }
+  let m, body;
+  if (parts) {
+    try { m = JSON.parse(parts[1]); } catch { throw new Error("front matter must be valid JSON"); }
+    body = parts[2];
+  } else if (discussion && typeof source === "string") {
+    ({ metadata: m, body } = formEntry(source, discussion));
+  } else throw new Error("expected JSON front matter between --- lines");
   if (!m || typeof m !== "object" || Array.isArray(m)) throw new Error("front matter must be an object");
   if (m.visibility !== "published") throw new Error('visibility must be "published"');
   const { id, slug = id, title = discussion?.title, created, revised = created, type, stage } = m;
@@ -54,7 +106,7 @@ export function parseEntry(source, discussion) {
     ["reason", "evidence", "assumption", "withdrawn"].every((field) => item[field] === undefined || validText(item[field])));
   if (m.demo !== undefined && m.demo !== "cube-projection") throw new Error("unknown Garden demonstration");
   if (m.discussion !== undefined && (!Number.isSafeInteger(m.discussion) || m.discussion < 1)) throw new Error("invalid discussion number");
-  return { id, slug, title, created, revised, type, stage, path: gardenPath(slug), body: parts[2].trim(),
+  return { id, slug, title, created, revised, type, stage, path: gardenPath(slug), body: body.trim(),
     summary: m.summary ?? "", epistemic: m.epistemic, ai: m.ai, topics: labels("topics"), trails: labels("trails"),
     demo: m.demo, startingPoint: m.startingPoint === true, related: pick(related, ["id", "relation"]),
     references: pick(references, ["id", "title", "url", "doi", "author", "publication", "date", "pages"]),
