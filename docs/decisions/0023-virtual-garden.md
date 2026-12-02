@@ -1,0 +1,20 @@
+# ADR 0023 — Build a portable Virtual Garden
+
+- **Status:** accepted (task 0026)
+- **Deciders:** site owner and main session
+
+## Context
+
+The website already publishes GitHub Discussions through a dependency-free Node build. The Garden needs durable paths and portable authoring. Maggie Appleton's [Digital Garden Ethos](https://maggieappleton.com/garden-history) and [epistemic disclosure](https://maggieappleton.com/epistemic-disclosure) inform the separate maturity and confidence fields. [IndieWeb ownership](https://indieweb.org/own-your-data) informs the Markdown export. The layout follows existing site tokens and [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
+
+## Alternatives
+
+A Discussions-only garden would depend on GitHub for primary content. A framework or a runtime content service would introduce new operational and client dependencies.
+
+## Decision
+
+Build static pages from an explicit repository publication folder and owner-authored Garden Discussions. Use the same JSON front matter and constrained Markdown in both. Build navigation, backlinks and exports from the resulting public set. Keep stable identities independent of the Discussion number and bind a social handoff to the published revision. Use Amodeus in the existing announcement channel without Garden role mentions. Garden sends require a dedicated rollout switch.
+
+## Consequences
+
+The site remains portable. Authors keep private drafts outside the public repository and public Discussions. Markdown has a documented subset. The publishing switch is separate from publication to the website.

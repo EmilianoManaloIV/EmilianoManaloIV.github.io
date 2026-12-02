@@ -12,6 +12,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import * as r from "./render.mjs";
+import * as garden from "./garden.mjs";
 import { qrSvg } from "./qr.mjs";
 import {
   COVER, DISCORD_LABEL, LINKEDIN_GALLERY_LABEL, SOCIAL_LABEL, revisionMarker, socialCandidate, socialKind,
@@ -49,7 +50,7 @@ const DISCUSSIONS = `query($owner: String!, $name: String!, $cursor: String, $af
     discussionCategories(first: 50) { nodes { name } }
     discussions(first: 50, after: $cursor, orderBy: { field: CREATED_AT, direction: DESC }) {
       pageInfo { hasNextPage endCursor }
-      nodes { number title url createdAt updatedAt bodyHTML author { login } category { name } ${LABELS} ${COMMENTS} }
+      nodes { number title url createdAt updatedAt body bodyHTML author { login } category { name } ${LABELS} ${COMMENTS} }
     }
   }
 }`;
@@ -102,16 +103,16 @@ async function fetchDiscussions() {
     cursor = repo.discussions.pageInfo.hasNextPage ? repo.discussions.pageInfo.endCursor : null;
   } while (cursor);
   const guestbook = r.findGuestbook(all);
-  for (const discussion of all.filter((d) => r.isPost(d) || r.isProject(d) || d === guestbook)) {
-    if (socialManifest && socialKind(discussion)) {
+  for (const discussion of all.filter((d) => r.isPost(d) || r.isProject(d) || d === guestbook || garden.isGarden(d))) {
+    if (garden.isGarden(discussion) || (socialManifest && socialKind(discussion))) {
       try {
         let { pageInfo } = discussion.labels;
-        while (pageInfo.hasNextPage && !(wantsSocial(discussion) && wantsLinkedInGallery(discussion))) {
+        while (pageInfo.hasNextPage && (garden.isGarden(discussion) || !(wantsSocial(discussion) && wantsLinkedInGallery(discussion)))) {
           const { repository } = await graphql(auth, MORE_LABELS, { owner, name, number: discussion.number, after: pageInfo.endCursor });
           if (!repository.discussion) break;
           // Extra pages are queried for the social handoff only. Keep site labels consistent across builds.
           const labels = repository.discussion.labels.nodes.filter(({ name }) =>
-            name === SOCIAL_LABEL || name === LINKEDIN_GALLERY_LABEL || name === DISCORD_LABEL);
+            name === SOCIAL_LABEL || name === LINKEDIN_GALLERY_LABEL || name === DISCORD_LABEL || name === garden.PUBLISH_GARDEN);
           discussion.labels.nodes.push(...labels);
           pageInfo = repository.discussion.labels.pageInfo;
         }
@@ -119,6 +120,7 @@ async function fetchDiscussions() {
         warn("could not read all social labels for discussion #" + discussion.number);
       }
     }
+    if (garden.isGarden(discussion)) continue;
     let { pageInfo } = discussion.comments;
     while (pageInfo.hasNextPage) {
       const thread = (await graphql(auth, MORE_COMMENTS, { owner, name, number: discussion.number, after: pageInfo.endCursor })).repository.discussion;
@@ -255,7 +257,7 @@ function write(file, html) {
   writeFileSync(file, html);
 }
 
-function prepareSocial(post, article, media, dir) {
+function prepareSocial(post, article, media, dir, page) {
   const candidate = socialCandidate(post, article, media, SITE);
   let instagramBytes;
   const photos = new Set([candidate.image, ...Object.values(candidate.images ?? {}), ...Object.values(candidate.galleries ?? {}).flat()].filter(Boolean));
@@ -292,6 +294,7 @@ function prepareSocial(post, article, media, dir) {
     if (!Object.keys(candidate.galleries).length) delete candidate.galleries;
   }
   const revision = createHash("sha256").update(JSON.stringify(candidate));
+  if (post.kind === "garden") revision.update(page);
   if (instagramBytes) revision.update(instagramBytes);
   candidate.revision = revision.digest("hex");
   return candidate;
@@ -300,13 +303,53 @@ function prepareSocial(post, article, media, dir) {
 function addSocialRevision(page, post, body, media, dir, candidates) {
   if (!socialManifest || !wantsDiscord(post)) return page;
   try {
-    const candidate = prepareSocial(post, localize(body, media), media, dir);
+    const candidate = prepareSocial(post, localize(body, media), media, dir, page);
     candidates.push(candidate);
     return page.replace("</head>", revisionMarker(candidate.revision) + "\n</head>");
   } catch {
     warn("could not prepare a social announcement for discussion #" + post.number);
     return page;
   }
+}
+
+// Use the existing article shell, then send Garden pages through the same metadata
+// and fingerprint passes as other pages (task 0026).
+async function buildGarden(template, discussions, fixtureMedia, previews, candidates) {
+  const sourceDir = join(root, "content", "garden", "published");
+  const files = existsSync(sourceDir) ? readdirSync(sourceDir, { withFileTypes: true })
+    .filter((file) => file.isFile() && file.name.endsWith(".md"))
+    .map(({ name }) => [name, readFileSync(join(sourceDir, name), "utf8")]) : [];
+  const entries = garden.renderGarden(garden.collectEntries(files, discussions, warn), warn);
+  const shell = template
+    .replace(/<title>.*?<\/title>/, "<title>{{title}} | Virtual Garden | Emiliano Panday Manalo IV</title>")
+    .replace('href="/rd/" aria-current="page"', 'href="/rd/"')
+    .replace('href="/garden/"', 'href="/garden/" aria-current="page"')
+    .replace(/<main id="main">[\s\S]*?<\/main>/, '<main id="main">{{main}}</main>')
+    .replace("</head>", '<link rel="alternate" type="application/atom+xml" title="Virtual Garden" href="/garden/feed.xml">\n</head>');
+  const page = (title, description, path, main, search = false) => r.fill(search
+    ? shell.replace("</head>", '<script type="module" src="/js/gardensearch.js"></script>\n</head>') : shell,
+  { title: r.escapeHtml(title), description: r.escapeHtml(description), path, main });
+  write(join(out, "garden", "index.html"), page("Virtual Garden", "Notes, research, and experiments open to revision.", "/garden/", garden.gardenIndex(entries)));
+  write(join(out, "garden", "search", "index.html"), page("Search the Garden", "Search published Garden entries.", "/garden/search/", garden.gardenSearch(entries), true));
+  write(join(out, "garden", "feed.xml"), garden.gardenFeed(entries, SITE));
+  for (const entry of entries) {
+    const dir = join(out, entry.path);
+    const companion = discussions.find((d) => d.number === entry.discussion && garden.companionMatches(d, entry));
+    const media = await downloadMedia(entry.article + entry.notes, dir, fixtureMedia);
+    const article = localize(entry.article, media);
+    const file = join(dir, "index.html");
+    let html = page(entry.title, entry.summary || entry.type, entry.path, garden.gardenArticle(entry, entries, companion, article, localize(entry.notes, media)));
+    if (entry.demo) html = html.replace("</head>", '<script type="module" src="/js/gardendemo.js"></script>\n</head>');
+    const image = r.articlePreviewImage(article, media, SITE + entry.path);
+    if (image) previews.set(file, image);
+    if (companion) html = addSocialRevision(html, {
+      ...companion, kind: "garden", gardenId: entry.id, slug: entry.slug, title: entry.title, path: entry.path,
+      summary: entry.summary, gardenDiscussionSource: entry.fromDiscussion,
+    }, entry.article, media, dir, candidates);
+    write(file, html);
+    write(join(dir, "entry.md"), garden.gardenMarkdown(entry, entries));
+  }
+  return entries;
 }
 
 async function build() {
@@ -448,6 +491,8 @@ async function build() {
   });
   write(guestbookFile, r.insertAt(page, "<!-- ENTRIES -->", localize(entries, guestbookMedia)));
 
+  const gardenEntries = await buildGarden(template, discussions, fixtureMedia, articlePreviews, socialPosts);
+
   // Every page, generated ones included, gets the site text and links (ADR 0010).
   for (const file of readdirSync(out, { recursive: true }).filter((f) => String(f).endsWith(".html"))) {
     const path = join(out, String(file));
@@ -471,6 +516,7 @@ async function build() {
   // Sitemap and robots (ADR 0011): every real page, not the 404 or redirects, with
   // posts and projects dated by their last edit.
   const dated = new Map([...posts, ...projects].map((item) => [item.path, r.isoDate(item.updatedAt ?? item.createdAt)]));
+  for (const entry of gardenEntries) dated.set(entry.path, entry.revised);
   const sitemap = [];
   for (const file of readdirSync(out, { recursive: true }).map(String).filter((f) => f.endsWith(".html") && f !== "404.html")) {
     if (/http-equiv="refresh"/.test(readFileSync(join(out, file), "utf8"))) continue;
@@ -490,7 +536,7 @@ async function build() {
   }
 
   const mode = offline ? "offline" : fixturePath ? `fixture ${fixturePath}` : `live ${REPO}`;
-  console.log(`built ${relative(root, out)}/ (${mode}): ${posts.length} posts, ${projects.length} projects, ${count} guestbook signatures, ${versions.size} fingerprinted assets`);
+  console.log(`built ${relative(root, out)}/ (${mode}): ${posts.length} posts, ${projects.length} projects, ${count} guestbook signatures, ${gardenEntries.length} Garden entries, ${versions.size} fingerprinted assets`);
 }
 
 build().catch((error) => {

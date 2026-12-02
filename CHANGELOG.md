@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-02 (round 46) · Open the Virtual Garden (task 0026, ADR 0023)
+
+**Asked.** "Objective: Evolve My Virtual Garden into an Independent Intellectual Space." "Make sure to support the posting systems already defined in the website, GitHub, Discord, etc."
+
+**Added.** The Garden builds from owner-published Markdown and GitHub Discussions. Readers can follow links and backlinks, browse topics and research trails, search locally, use an Atom feed or download public Markdown. Garden sharing uses the existing Buffer workflow and sends through Amodeus in Studio, in preview until separately enabled.
+
+**Changed after the review.** Exports keep only supported public metadata and preserve literal code. Withdrawn entry links become plain text. Garden sends verify Amodeus's installed bot ID and carry forward delivery history from Discussions moved into the Garden.
+
+**Checked.** Offline ran 374 tests (371 passed, two skipped, one todo), the normal fixture ran 399 (398 passed, one todo), live ran 399 (396 passed, two skipped, one todo), and the combined fixture ran 409 (408 passed, one todo). JavaScript totaled 20,698 bytes gzipped and the largest page was 143 KB. Chrome checked five widths in both themes and motion settings, local search, the cube example, and browsing without JavaScript. Announcements and permission checks used mocks.
+
 ## 2026-12-01 (round 45) · Publish Studio jobs in the Pacific morning (task 0025, ADR 0022)
 
 **Asked.** "Make it 5:00 AM and that would be good."

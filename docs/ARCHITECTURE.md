@@ -48,3 +48,10 @@ three are optional: without JavaScript the pages read the same, minus motion.
 | Wayfinding, share and copy (`js/ui.js`) (ADR 0003, 0015) | Marks the current home-page section in the side rail and phone bar; copy and share buttons report in the status line beside them. | - |
 | Theme (`js/theme.js`) (ADR 0003) | Applies the saved light or dark theme in `<head>`, before first paint, so the page never flashes the wrong colours. | - |
 | Design tokens (`styles.css` `:root`) (ADR 0012) | The Figma "Branding Guide" colours in light and dark; the tests compute WCAG contrast for each pairing from these tokens. | WCAG 2.2, 1.4.3 and 1.4.11 |
+
+## Virtual Garden
+
+| What | How | References |
+| --- | --- | --- |
+| Publication and discovery | [tools/garden.mjs](../tools/garden.mjs) parses and validates portable notes, builds a public identity map, renders entries and resolves relationships. [tools/build.mjs](../tools/build.mjs) localizes attachments and emits pages, Markdown and Atom. [js/gardensearch.js](../js/gardensearch.js) filters the static public index in memory. | ADR 0023, task 0026 |
+| Announcements | [tools/social.mjs](../tools/social.mjs) builds the existing handoff. [tools/publish-social.mjs](../tools/publish-social.mjs) revalidates the live page and opt-in, sends over Buffer or Amodeus, and claims a delivery by Garden ID and destination. | ADRs 0020–0023 |
