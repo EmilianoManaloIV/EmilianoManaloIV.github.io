@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-02 (round 49) · Publish Garden entries on form submission (task 0029, ADR 0023)
+
+**Asked.** “Make it so that Garden published automatically too.”
+
+**Changed.** Submitting the Garden form now applies the website publication label. The owner can withdraw the website entry by removing it. Existing Discussions and announcement preferences keep their previous behavior.
+
+**Changed after the review.** The independent review found no required implementation changes.
+
+**Checked.** The fixture uses the template’s actual default label and verifies the entry appears on the site without a social handoff. Offline ran 394 tests (391 passed, two skips, one todo), fixture ran 419 (418 passed, one todo), and live ran 419 (416 passed, two skips, one todo). JavaScript measured 20,701 bytes gzipped and the largest page was 143 KB. The hosted form submission was simulated locally.
+
 ## 2026-12-02 (round 48) · Write posts and projects with forms (task 0028, ADRs 0005 and 0006)
 
 **Asked.** “Alright, implement the follow up.”

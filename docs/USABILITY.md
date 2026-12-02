@@ -61,3 +61,5 @@ task 0001 were back-filled from the pull requests that fixed them (ADR 0018) and
 Garden authors can focus on their writing using the category form. Type and stage have defaults, and GitHub supplies the permanent identity and date (task 0027).
 
 R&D and project authors can enter optional listing text in a named field. The Projects form accepts a pasted HTTPS address for its button (task 0028).
+
+The Garden form applies its website publication label on submission, so authors can publish without a separate labeling step (task 0029).

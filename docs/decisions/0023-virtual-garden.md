@@ -22,3 +22,7 @@ The site remains portable. Authors keep private drafts outside the public reposi
 ## Garden Discussion form (task 0027)
 
 Accept GitHub’s category form Markdown alongside existing JSON front matter. The form captures editorial choices and the build derives the title, creation date and stable number-based identity. Publication and external sharing remain separate label decisions. A browser-side editor would require a second authoring surface. See [GitHub Discussion form syntax](https://docs.github.com/en/discussions/managing-discussions-for-your-community/syntax-for-discussion-category-forms).
+
+## Garden form publication default (task 0029)
+
+Submitting the Garden form requests website publication. The template applies the existing publication label using [GitHub’s discussion form labels](https://docs.github.com/en/discussions/managing-discussions-for-your-community/syntax-for-discussion-category-forms). Removing the label still withdraws a Discussion-sourced entry. Sharing requires its own opt-in. This uses the existing build and avoids a backfill of older Discussions.
