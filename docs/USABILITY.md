@@ -51,3 +51,9 @@ task 0001 were back-filled from the pull requests that fixed them (ADR 0018) and
 | Shared links show no preview image, and an iPhone home-screen icon falls back to a screenshot. | `assets/img/share.png` and `apple-touch-icon.png` are not exported from Figma yet; the build adds them automatically when they exist (ADR 0011). |
 | The Copy and Share buttons are verified only through their failure path. | The automated browser can't grant clipboard access; a check on a real phone is the remaining test. |
 | The R&D page is empty. | No R&D post has been published yet. |
+
+## Virtual Garden
+
+| Problem | Fixed by |
+| --- | --- |
+| Readers need a route through ideas and a way to understand their status. | Topic, type and trail indexes, backlinks, authored revision histories, separate growth and epistemic status, and notes with return links. Search enhances an ordinary list of public entries. |

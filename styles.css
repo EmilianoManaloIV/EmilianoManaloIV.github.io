@@ -1761,7 +1761,7 @@ html:not(.js) .model {
    Tablet: 800px and up
    ========================================================================== */
 @media (min-width: 800px) {
-  /* The five-item nav doesn't fit beside the name and tools below about 1000px; there
+  /* The primary nav doesn't fit beside the name and tools below about 1000px; there
      the tools wrap to a second row instead of squeezing every label (ADR 0019). */
   .site-header .container {
     flex-direction: row;
@@ -2128,4 +2128,63 @@ html:not(.js) .model {
   .card-url {
     font-size: 8pt;
   }
+}
+
+/* Garden annotations stay in reading order on every screen (task 0026). */
+.garden {
+  overflow-wrap: anywhere;
+}
+
+.garden :is(.garden-note, .garden-margin) {
+  border-inline-start: 1px solid var(--color-ink-muted);
+  padding-inline-start: var(--space-4);
+}
+
+.garden :is(.garden-note, .garden-margin) p + p {
+  margin-block-start: var(--space-2);
+}
+
+.garden-summary {
+  font-size: var(--text-subtitle);
+}
+
+.garden-actions {
+  padding-block-start: var(--space-4);
+}
+
+.garden input[type="search"] {
+  max-width: 100%;
+  padding: var(--space-2);
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+@media screen and (min-width: 1280px) {
+  .garden .garden-margin {
+    float: inline-end;
+    clear: inline-end;
+    inline-size: 20ch;
+    margin-inline-end: -24ch;
+    color: var(--color-ink-muted);
+    font-size: var(--text-small);
+  }
+
+  .garden .prose {
+    display: flow-root;
+  }
+}
+
+@media print {
+  .garden [data-garden-controls],
+  .garden .garden-actions {
+    display: none;
+  }
+}
+
+.garden [data-garden-demo] canvas {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
 }

@@ -56,6 +56,8 @@ it so. These were back-filled from `CLAUDE.md` and ADRs 0001 to 0017 when the pr
   (tasks 0020, 0023 and 0024, ADR 0022). Automatic digests target 5:00 a.m. Pacific and
   only begin sending before noon in that morning window (task 0025, ADR 0022).
 
+- **R-18** Published Markdown and explicitly approved owner Discussions render at stable Garden URLs. Readers can browse published relationships and revisions without JavaScript. Sharing is opt-in and uses the existing per-destination tracking and Amodeus announcement channel (ADR 0023).
+
 ## Qualities
 - **Q-01** Zero dependencies: no npm packages, frameworks, CDNs, or external stylesheet, script or font
   URLs; no inline scripts; fonts self-hosted (ADR 0001).

@@ -1,0 +1,142 @@
+{
+  "categories": [
+    "Garden",
+    "R&D",
+    "Projects",
+    "Guestbook"
+  ],
+  "discussions": [
+    {
+      "number": 201,
+      "title": "Canopy & Ground",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "updatedAt": "2026-10-18T00:00:00Z",
+      "author": {
+        "login": "EmilianoManaloIV"
+      },
+      "category": {
+        "name": "Garden"
+      },
+      "labels": {
+        "nodes": [
+          {
+            "name": "garden: publish"
+          },
+          {
+            "name": "share: discord"
+          }
+        ]
+      },
+      "body": "---\n{\n  \"id\": \"canopy\",\n  \"visibility\": \"published\",\n  \"created\": \"2026-10-01\",\n  \"type\": \"Field note\",\n  \"stage\": \"Developing\",\n  \"slug\": \"canopy-fieldwork\",\n  \"revised\": \"2026-10-18\",\n  \"summary\": \"A survey of shaded plots & open ground.\",\n  \"topics\": [\n    \"Field methods\"\n  ],\n  \"trails\": [\n    \"Urban ecology\"\n  ],\n  \"startingPoint\": true,\n  \"epistemic\": \"Preliminary observations.\",\n  \"related\": [\n    {\n      \"id\": \"rain-log\",\n      \"relation\": \"Supports\",\n      \"internal\": \"FIXTURE-PRIVATE-relation\"\n    },\n    {\n      \"id\": \"draft-lantern\",\n      \"relation\": \"Depends on\"\n    }\n  ],\n  \"references\": [\n    {\n      \"id\": \"plot-survey\",\n      \"title\": \"Plot survey\",\n      \"draftNotes\": \"FIXTURE-PRIVATE-reference\",\n      \"doi\": \"10.1234/plots\",\n      \"author\": \"A. Researcher\",\n      \"pages\": \"12–14\"\n    }\n  ],\n  \"revisions\": [\n    {\n      \"date\": \"2026-10-18\",\n      \"change\": \"Added the comparison plot.\",\n      \"internal\": \"FIXTURE-PRIVATE-revision\"\n    }\n  ]\n}\n---\n\n# Survey {#survey}\n\nGroundcover observations[^plot] are in the [[rain-log#baseline|rainfall baseline]]. Check the method again[^plot] and compare the survey[@plot-survey].\n\n::: Sidenote\nSample before noon.\n:::\n\nSee [[draft-lantern|unavailable draft]], [[rain-log#unknown|unavailable section]], and [^missing].\n\n[^plot]: Four quadrats around the oak.\n\n[Withdrawn note](/garden/withdrawn-note/) and [withdrawn section](/garden/rain-log/#section-withdrawn).\n\n~~~txt\n[[literal-sample]]\n~~~\n\n See `[[literal-inline-sample]]`.\n\n[More notes](/garden/withdrawn-note/?ref=notes), [Old page](/garden/withdrawn-note/index.html), [Multi-line\nlabel](/garden/withdrawn-note/), and [the canopy note](/garden/canopy-fieldwork/index.html#garden-note-plot).\n"
+    },
+    {
+      "number": 202,
+      "title": "Rain log",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "updatedAt": "2026-10-18T00:00:00Z",
+      "author": {
+        "login": "EmilianoManaloIV"
+      },
+      "category": {
+        "name": "Garden"
+      },
+      "labels": {
+        "nodes": [
+          {
+            "name": "garden: publish"
+          }
+        ]
+      },
+      "body": "---\n{\n  \"id\": \"rain-log\",\n  \"demo\": \"cube-projection\",\n  \"visibility\": \"published\",\n  \"created\": \"2026-10-01\",\n  \"type\": \"Open question\",\n  \"stage\": \"Seed\"\n}\n---\n\n# Baseline\n\nRecord daily rainfall.\n"
+    },
+    {
+      "number": 203,
+      "title": "FIXTURE-PRIVATE-DRAFT",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "updatedAt": "2026-10-18T00:00:00Z",
+      "author": {
+        "login": "EmilianoManaloIV"
+      },
+      "category": {
+        "name": "Garden"
+      },
+      "labels": {
+        "nodes": [
+          {
+            "name": "garden: publish"
+          },
+          {
+            "name": "share: social"
+          }
+        ]
+      },
+      "body": "---\n{\n  \"id\": \"draft-lantern\",\n  \"visibility\": \"draft\",\n  \"created\": \"2026-10-01\",\n  \"type\": \"Field note\",\n  \"stage\": \"Seed\"\n}\n---\n\nFIXTURE-PRIVATE-DRAFT\n"
+    },
+    {
+      "number": 204,
+      "title": "FIXTURE-PRIVATE-UNLISTED",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "updatedAt": "2026-10-18T00:00:00Z",
+      "author": {
+        "login": "EmilianoManaloIV"
+      },
+      "category": {
+        "name": "Garden"
+      },
+      "labels": {
+        "nodes": [
+          {
+            "name": "share: social"
+          }
+        ]
+      },
+      "body": "---\n{\n  \"id\": \"unlisted-lantern\",\n  \"visibility\": \"published\",\n  \"created\": \"2026-10-01\",\n  \"type\": \"Field note\",\n  \"stage\": \"Seed\"\n}\n---\n\nFIXTURE-PRIVATE-UNLISTED\n"
+    },
+    {
+      "number": 205,
+      "title": "FIXTURE-PRIVATE-STRANGER",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "updatedAt": "2026-10-18T00:00:00Z",
+      "author": {
+        "login": "visitor"
+      },
+      "category": {
+        "name": "Garden"
+      },
+      "labels": {
+        "nodes": [
+          {
+            "name": "garden: publish"
+          },
+          {
+            "name": "share: social"
+          }
+        ]
+      },
+      "body": "---\n{\n  \"id\": \"stranger-lantern\",\n  \"visibility\": \"published\",\n  \"created\": \"2026-10-01\",\n  \"type\": \"Field note\",\n  \"stage\": \"Seed\"\n}\n---\n\nFIXTURE-PRIVATE-STRANGER\n"
+    },
+    {
+      "number": 206,
+      "title": "FIXTURE-PRIVATE-BAD-CITATION",
+      "createdAt": "2026-10-01T00:00:00Z",
+      "updatedAt": "2026-10-18T00:00:00Z",
+      "author": {
+        "login": "EmilianoManaloIV"
+      },
+      "category": {
+        "name": "Garden"
+      },
+      "labels": {
+        "nodes": [
+          {
+            "name": "garden: publish"
+          },
+          {
+            "name": "share: social"
+          }
+        ]
+      },
+      "body": "---\n{\n  \"id\": \"bad-citation\",\n  \"visibility\": \"published\",\n  \"created\": \"2026-10-01\",\n  \"type\": \"Field note\",\n  \"stage\": \"Seed\",\n  \"references\": [\n    {\n      \"title\": \"Unusable citation\",\n      \"url\": \"http://example.test/\"\n    }\n  ]\n}\n---\n\nFIXTURE-PRIVATE-BAD-CITATION\n"
+    }
+  ]
+}

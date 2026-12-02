@@ -61,6 +61,7 @@ jobs:
         if: steps.pages.outputs.result == 'success'
         env:
           PAGES_DEPLOYED: ${{ steps.pages.outputs.result }}
+          GARDEN_PUBLISH: ${{ vars.GARDEN_PUBLISH }}
           SOCIAL_PUBLISH: ${{ vars.SOCIAL_PUBLISH }}
           BUFFER_API_KEY: ${{ vars.SOCIAL_PUBLISH == 'true' && secrets.BUFFER_API_KEY || '' }}
           BUFFER_ORGANIZATION_ID: ${{ vars.BUFFER_ORGANIZATION_ID }}
@@ -72,9 +73,10 @@ jobs:
         if: ${{ !cancelled() && steps.handoff.outcome == 'success' }}
         env:
           PAGES_DEPLOYED: ${{ steps.pages.outputs.result }}
+          GARDEN_PUBLISH: ${{ vars.GARDEN_PUBLISH }}
           DISCORD_PUBLISH: ${{ vars.DISCORD_PUBLISH }}
           DISCORD_PING_ROLES: ${{ vars.DISCORD_PING_ROLES }}
-          DISCORD_BOT_TOKEN: ${{ vars.DISCORD_PUBLISH == 'true' && vars.DISCORD_PING_ROLES != '' && secrets.DISCORD_BOT_TOKEN || '' }}
+          DISCORD_BOT_TOKEN: ${{ vars.DISCORD_PUBLISH == 'true' && (vars.DISCORD_PING_ROLES != '' || vars.GARDEN_PUBLISH == 'true') && secrets.DISCORD_BOT_TOKEN || '' }}
           DISCORD_WEBHOOK_URL: ${{ vars.DISCORD_PUBLISH == 'true' && secrets.DISCORD_WEBHOOK_URL || '' }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/publish-social.mjs "$RUNNER_TEMP/social.json" --discord

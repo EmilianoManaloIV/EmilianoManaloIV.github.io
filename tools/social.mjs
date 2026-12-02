@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { domainToASCII } from "node:url";
 import { articleImages, isPost, isProject, plainText, postPath, projectPath } from "./render.mjs";
 
+import { gardenPath, isGarden } from "./garden.mjs";
+
 export const SOCIAL_LABEL = "share: social";
 export const DISCORD_LABEL = "share: discord";
 export const WAIT_FOR_DISCORD = "waiting for Discord rate limit";
@@ -10,12 +12,13 @@ export const DISCORD_DESTINATION_UNVERIFIED = "Could not verify the Studio #webs
 export const LINKEDIN_GALLERY_LABEL = "share: linkedin-gallery";
 export const WAIT_FOR_GALLERY = "waiting for LinkedIn gallery setting";
 export const WAIT_FOR_PROJECT_PHOTO = "Waiting for project photo";
+export const WAIT_FOR_GARDEN_PHOTO = "Waiting for Garden photo";
 export const CHANNELS = ["linkedin", "x", "instagram"];
 export const PHOTO_LIMITS = { linkedin: 20, x: 4, instagram: 20 };
 export const COVER = "/assets/img/rd-social.jpg";
 export const coverImage = (site) => ({ url: site + COVER, alt: "R&D on Emiliano Panday Manalo IV's website" });
-export const socialKind = (discussion) => isProject(discussion) ? "project" : isPost(discussion) ? "rd" : null;
-export const socialPath = (post) => post.kind === "project" ? projectPath(post) : postPath(post);
+export const socialKind = (discussion) => isProject(discussion) ? "project" : isPost(discussion) ? "rd" : isGarden(discussion) ? "garden" : null;
+export const socialPath = (post) => post.kind === "garden" ? gardenPath(post.slug) : post.kind === "project" ? projectPath(post) : postPath(post);
 const hasSharingLabel = (discussion, label) =>
   !!socialKind(discussion) && discussion.labels?.nodes?.some(({ name }) => name === label);
 export const wantsSocial = (discussion) => hasSharingLabel(discussion, SOCIAL_LABEL);
@@ -48,7 +51,8 @@ export function socialCandidate(post, article, media, site) {
     .join("\n\n");
   const updatedAt = post.updatedAt ?? post.createdAt;
   const project = isProject(post);
-  const image = selected.instagram[0] ?? (project ? null : coverImage(site));
+  const garden = post.kind === "garden";
+  const image = selected.instagram[0] ?? (project || garden ? null : coverImage(site));
   const images = Object.fromEntries(["linkedin", "x"].filter((channel) => selected[channel].length)
     .map((channel) => [channel, selected[channel][0]]));
   const galleries = Object.fromEntries(Object.entries(selected).filter(([, photos]) => photos.length > 1));
@@ -56,6 +60,7 @@ export function socialCandidate(post, article, media, site) {
     number: post.number, title: post.title, text, summary: post.summary, url: site + post.path, updatedAt,
     ...(image && { image }),
     ...(project && { kind: "project" }),
+    ...(garden && { kind: "garden", gardenId: post.gardenId, slug: post.slug, gardenDiscussionSource: post.gardenDiscussionSource }),
     ...(Object.keys(images).length && { images }),
     ...(Object.keys(galleries).length && { galleries }),
     ...(linkedinGallery && { linkedinGallery }),
@@ -127,7 +132,7 @@ export function announcements(post) {
   const text = (post.text ?? post.summary ?? "").normalize("NFC");
   const article = [title, text].filter(Boolean).join("\n\n");
   const link = "\n\n" + post.url;
-  const bio = post.kind === "project" ? "\n\nRead it via the Projects link in my bio." : "\n\nRead it via the R&D link in my bio.";
+  const bio = post.kind === "garden" ? "\n\nRead it via the Virtual Garden on my website." : post.kind === "project" ? "\n\nRead it via the Projects link in my bio." : "\n\nRead it via the R&D link in my bio.";
   const linkedInPhotos = post.galleries?.linkedin ?? (post.images?.linkedin ? [post.images.linkedin] : []);
   return {
     // Buffer counts the LinkedIn link as 24 characters and the two newlines as two.
@@ -156,18 +161,18 @@ export function announcements(post) {
 // External effects are supplied by the Actions runner or replaced by mocks in tests.
 export async function runSocial({
   posts, enabled, eligible, loadState, prepare, send, channelIds, report,
-  channels = CHANNELS, messagesFor = announcements,
+  channels = CHANNELS, messagesFor = announcements, gardenEnabled = enabled,
 }) {
   let complete = true;
 
   for (const post of posts) {
     const messages = messagesFor(post);
-    if (!enabled) {
+    if (!(post.kind === "garden" ? gardenEnabled : enabled)) {
       for (const channel of channels) report(post, channel, "preview", messages[channel]);
       continue;
     }
 
-    const state = await loadState(post.number);
+    const state = post.kind === "garden" ? await loadState("garden-" + post.gardenId, post.number) : await loadState(post.number);
     if (channels.every((channel) => state.entries[channel]?.status === "accepted")) continue;
     for (const channel of channels) {
       const previous = state.entries[channel];

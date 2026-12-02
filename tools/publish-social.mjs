@@ -1,8 +1,10 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { companionMatches, discussionUrl, hasGardenLabel } from "./garden.mjs";
+import { AMODEUS } from "./studio-jobs.mjs";
 import { escapeHtml } from "./render.mjs";
 import {
-  CHANNELS, COVER, DISCORD_BOT_UNVERIFIED, DISCORD_DESTINATION_UNVERIFIED, PHOTO_LIMITS, WAIT_FOR_DISCORD, WAIT_FOR_GALLERY, WAIT_FOR_PROJECT_PHOTO,
+  CHANNELS, COVER, DISCORD_BOT_UNVERIFIED, DISCORD_DESTINATION_UNVERIFIED, PHOTO_LIMITS, WAIT_FOR_GARDEN_PHOTO, WAIT_FOR_DISCORD, WAIT_FOR_GALLERY, WAIT_FOR_PROJECT_PHOTO,
   coverImage, revisionMarker, runSocial, socialKind, socialPath, wantsDiscord, wantsLinkedInGallery, wantsSocial,
 } from "./social.mjs";
 
@@ -15,7 +17,7 @@ const NAMES = { linkedin: "LinkedIn", x: "X", instagram: "Instagram", discord: "
 const CURRENT_DISCUSSION = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
     discussion(number: $number) {
-      number title createdAt updatedAt author { login } category { name }
+      number title body createdAt updatedAt author { login } category { name }
       labels(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { name } }
     }
   }
@@ -38,13 +40,15 @@ function reportLine(post, channel, status, message) {
   const card = message.photos?.length ? undefined : message.linkAttachment;
   const photo = card?.thumbnail ?? message.image;
   const photos = (message.photos ?? (photo ? [photo] : [])).slice(0, PHOTO_LIMITS[channel] ?? 1);
-  const format = post.kind === "project" && channel === "instagram" && !photos.length ? WAIT_FOR_PROJECT_PHOTO
+  const format = channel === "instagram" && !photos.length && post.kind === "garden" ? WAIT_FOR_GARDEN_PHOTO
+    : post.kind === "project" && channel === "instagram" && !photos.length ? WAIT_FOR_PROJECT_PHOTO
     : card ? "Link card" : photos.length > 1 ? `Photo gallery (${photos.length})` : photos.length ? "Single photo" : "Text and link";
   const images = photos.map(({ url }, index) => `![${NAMES[channel]} ${card ? "card thumbnail" : "image " + (index + 1)}](${url})`).join("\n\n");
   const link = card ? `\n\n<strong>Link card:</strong> <a href="${escapeHtml(card.url)}">${escapeHtml(card.title)}</a>`
     + (card.description ? `<p>${escapeHtml(card.description)}</p>` : "") : "";
   const rolePreview = message.role ? "**Notification role:** " + escapeHtml(message.role) + "\n\n" : "";
-  return "### " + heading + "\n\n" + rolePreview + "**Format:** " + format + "\n\n<pre>" + escapeHtml(message.text) + "</pre>" + link + "\n\n" + images + "\n\n";
+  const actions = message.discussion ? "\n\n[Read in the Garden](" + card.url + ") · [Discuss this entry](" + message.discussion + ")" : "";
+  return "### " + heading + "\n\n" + rolePreview + "**Format:** " + format + "\n\n<pre>" + escapeHtml(message.text) + "</pre>" + link + actions + "\n\n" + images + "\n\n";
 }
 
 function githubClient(auth, request) {
@@ -62,7 +66,7 @@ function githubClient(auth, request) {
   };
 }
 
-async function loadState(github, number) {
+async function loadState(github, number, legacyNumber) {
   const path = `/repos/${REPO}/contents/${number}.json`;
   const file = await github(path + "?ref=" + STATE_BRANCH);
   let sha = file?.sha;
@@ -72,7 +76,7 @@ async function loadState(github, number) {
     throw new PublishingError("Invalid publishing status for discussion #" + number);
   }
 
-  return { entries, async save(channel, result) {
+  const state = { entries, async save(channel, result) {
     const next = { ...entries, [channel]: result };
     const saved = await github(path, {
       branch: STATE_BRANCH,
@@ -83,6 +87,15 @@ async function loadState(github, number) {
     sha = saved.content.sha;
     entries[channel] = result;
   } };
+  if (legacyNumber) {
+    const legacy = await loadState(github, legacyNumber);
+    for (const [channel, result] of Object.entries(legacy.entries)) {
+      if ((!entries[channel] || entries[channel].status === "not_sent") && result.status !== "not_sent") {
+        await state.save(channel, result);
+      }
+    }
+  }
+  return state;
 }
 
 async function eligibility(post, channel, github, request, sharedLabelRequired = false) {
@@ -91,6 +104,7 @@ async function eligibility(post, channel, github, request, sharedLabelRequired =
   let discussion;
   let social = false;
   let gallery = false;
+  let gardenPublished = false;
   do {
     const { data, errors } = await github("/graphql", {
       query: CURRENT_DISCUSSION, variables: { owner, name, number: post.number, after },
@@ -100,14 +114,17 @@ async function eligibility(post, channel, github, request, sharedLabelRequired =
     if (!discussion || discussion.number !== post.number) return "discussion removed or renamed";
     const kind = socialKind(discussion);
     if (!kind) return "discussion no longer eligible";
-    if (SITE + socialPath({ ...discussion, kind }) !== post.url) return "discussion moved or renamed";
+    if (post.kind === "garden") {
+      if (!companionMatches(discussion, { id: post.gardenId, slug: post.slug })) return "Garden companion changed";
+      gardenPublished ||= hasGardenLabel(discussion);
+    } else if (SITE + socialPath({ ...discussion, kind }) !== post.url) return "discussion moved or renamed";
     social ||= channel === "discord" && !sharedLabelRequired ? wantsDiscord(discussion) : wantsSocial(discussion);
     gallery ||= wantsLinkedInGallery(discussion);
-    if (social && (channel !== "linkedin" || gallery)) break;
+    if (social && (channel !== "linkedin" || gallery) && (!post.gardenDiscussionSource || gardenPublished)) break;
     const { pageInfo } = discussion.labels;
     after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
   } while (after);
-  if (!social) return "discussion no longer eligible";
+  if (!social || (post.gardenDiscussionSource && !gardenPublished)) return "discussion no longer eligible";
   if ((discussion.updatedAt ?? discussion.createdAt) !== post.updatedAt) return "waiting for live page";
   if (channel === "linkedin" && gallery !== (post.linkedinGallery === true)) return WAIT_FOR_GALLERY;
   const canonical = `<link rel="canonical" href="${post.url}">`;
@@ -151,9 +168,9 @@ function bufferClient({ key, organization, channelIds }, request) {
     return reachable.filter(Boolean).slice(0, limit);
   }
   async function prepare(channel, { text, image, photos = image ? [image] : [], linkAttachment }, post) {
-    const needsProjectPhoto = channel === "instagram" && post.kind === "project";
+    const needsProjectPhoto = channel === "instagram" && ["project", "garden"].includes(post.kind);
     const projectPhotos = needsProjectPhoto ? await availablePhotos(photos, PHOTO_LIMITS.instagram) : null;
-    if (projectPhotos?.length === 0) return { waiting: WAIT_FOR_PROJECT_PHOTO };
+    if (projectPhotos?.length === 0) return { waiting: post.kind === "garden" ? WAIT_FOR_GARDEN_PHOTO : WAIT_FOR_PROJECT_PHOTO };
     const channelId = channelIds[channel];
     const input = { channelId, text, assets: [], mode: "shareNow", schedulingType: "automatic", needsApproval: false };
     try {
@@ -234,23 +251,25 @@ async function checkDiscordBot(roleId, kind, headers, request) {
   const get = (path) => request(DISCORD_API + path, { headers }).then((response) => response.ok ? response.json() : null);
   const [bot, role, channel] = await Promise.all([
     get("/users/@me"),
-    get("/guilds/" + DISCORD_DESTINATION.guild + "/roles/" + roleId),
+    roleId ? get("/guilds/" + DISCORD_DESTINATION.guild + "/roles/" + roleId) : null,
     get("/channels/" + DISCORD_DESTINATION.channel),
   ]).catch(() => []);
-  if (bot?.bot !== true || bot.username !== "Amodeus" || !snowflake(bot.id) ||
-      role?.id !== roleId || role.name !== PING_ROLES[kind] || role.permissions !== "0" || role.mentionable !== false ||
+  if (bot?.bot !== true || (kind === "garden" ? bot.id !== AMODEUS : bot.username !== "Amodeus" || !snowflake(bot.id)) ||
+      (roleId && (role?.id !== roleId || role.name !== PING_ROLES[kind] || role.permissions !== "0" || role.mentionable !== false)) ||
       channel?.id !== DISCORD_DESTINATION.channel || channel.guild_id !== DISCORD_DESTINATION.guild) return null;
   if (!Array.isArray(channel.permission_overwrites)) return null;
   const overwrite = channel.permission_overwrites.find(({ type, id }) => type === 1 && id === bot.id);
-  const scopes = 150528n; // View Channel, Send Messages, Embed Links, Mention Everyone.
-  return overwrite && /^\d+$/.test(overwrite.allow) && (BigInt(overwrite.allow) & scopes) === scopes ? bot.id : null;
+  const scopes = roleId ? 150528n : 19456n; // View Channel, Send Messages, Embed Links, Mention Everyone.
+  return overwrite && /^\d+$/.test(overwrite.allow) && (BigInt(overwrite.allow) & scopes) === scopes &&
+    (kind !== "garden" || (typeof overwrite.deny === "string" && /^\d+$/.test(overwrite.deny) && (BigInt(overwrite.deny) & scopes) === 0n)) ? bot.id : null;
 }
 
 function discordPreview(post, role) {
   const clip = (text, limit) => text.length > limit ? text.slice(0, limit - 1).toWellFormed() + "…" : text;
   const thumbnail = post.images?.x ?? post.images?.linkedin;
   return { discord: {
-    text: post.kind === "project" ? "Projects" : "R&D",
+    text: post.kind === "garden" ? "Virtual Garden" : post.kind === "project" ? "Projects" : "R&D",
+    ...(post.kind === "garden" && { discussion: discussionUrl(post.number) }),
     ...(role && { role: PING_ROLES[roleKind(post)] }),
     linkAttachment: {
       url: post.url, title: clip(post.title, 256), description: clip(post.summary ?? "", 450), thumbnail,
@@ -260,21 +279,22 @@ function discordPreview(post, role) {
 
 function discordClient(webhook, botToken, roleFor, request) {
   return {
-    async prepare(_channel, { text, linkAttachment }, post) {
+    async prepare(_channel, { text, linkAttachment, discussion }, post) {
       const { title, description, url, thumbnail } = linkAttachment;
       const embed = { title, url, color: 0x45e8a2, footer: { text }, ...(description && { description }) };
       if (thumbnail && await liveImage(thumbnail, request)) embed.image = { url: thumbnail.url };
+      if (discussion) embed.fields = [{ name: "Garden entry", value: "[Read in the Garden](" + url + ") · [Discuss this entry](" + discussion + ")" }];
       const roleId = roleFor(post);
       const mentions = roleId ? { content: `<@&${roleId}>` } : {};
       const allowed_mentions = { parse: [], ...(roleId && { roles: [roleId] }) };
       const message = { ...mentions, allowed_mentions, embeds: [embed] };
-      return { input: { message, roleId, kind: roleKind(post) } };
+      return { input: { message, roleId, kind: discussion ? "garden" : roleKind(post), useBot: Boolean(roleId || discussion) } };
     },
-    async send({ message: input, roleId, kind }, recheck) {
+    async send({ message: input, roleId, kind, useBot }, recheck) {
       const headers = { "Content-Type": "application/json" };
       let url = webhook + "?wait=true";
       let botId;
-      if (roleId) {
+      if (useBot) {
         headers.Authorization = "Bot " + botToken;
         botId = await checkDiscordBot(roleId, kind, headers, request);
         if (!botId) return { status: "not_sent", reason: DISCORD_BOT_UNVERIFIED };
@@ -291,14 +311,14 @@ function discordClient(webhook, botToken, roleFor, request) {
       const response = await request(url, { method: "POST", headers, body: JSON.stringify(input) });
       if (response.status === 429) return { status: "not_sent", reason: WAIT_FOR_DISCORD };
       if ([400, 401, 403, 404].includes(response.status)) {
-        return { status: "rejected", reason: roleId ? "Discord declined the Amodeus bot request." : "Discord declined the webhook request." };
+        return { status: "rejected", reason: useBot ? "Discord declined the Amodeus bot request." : "Discord declined the webhook request." };
       }
       if (response.ok) {
         const message = await response.json();
         if (snowflake(message?.id)) {
           if (message.channel_id === DISCORD_DESTINATION.channel) {
-            if (roleId && (message.author?.id !== botId || message.mention_roles?.length !== 1 || message.mention_roles[0] !== roleId)) {
-              return { status: "pending", discordId: message.id, reason: "Discord delivered the announcement but did not confirm the intended role mention." };
+            if (useBot && (message.author?.id !== botId || (roleId ? message.mention_roles?.length !== 1 || message.mention_roles[0] !== roleId : message.mention_roles?.length !== 0))) {
+              return { status: "pending", discordId: message.id, reason: "Discord delivered the announcement but did not confirm the expected sender and mentions." };
             }
             return { status: "accepted", discordId: message.id, ...(roleId && { roleId }) };
           }
@@ -329,7 +349,8 @@ export async function publishSocial(posts, env, { fetch = globalThis.fetch, repo
   validatePosts(posts);
   const enabled = env.SOCIAL_PUBLISH === "true";
   let channelIds;
-  if (enabled && posts.length) {
+  const gardenEnabled = enabled && env.GARDEN_PUBLISH === "true";
+  if (posts.some((post) => post.kind === "garden" ? gardenEnabled : enabled)) {
     requireProduction(env);
     try {
       channelIds = JSON.parse(env.BUFFER_CHANNEL_IDS || "{}");
@@ -345,9 +366,9 @@ export async function publishSocial(posts, env, { fetch = globalThis.fetch, repo
   const request = makeRequest(fetch);
   const github = githubClient(env.GITHUB_TOKEN, request);
   return runSocial({
-    posts, enabled, report, channelIds,
+    posts, enabled, gardenEnabled, report, channelIds,
     eligible: (post, channel) => eligibility(post, channel, github, request),
-    loadState: (number) => loadState(github, number),
+    loadState: (number, legacyNumber) => loadState(github, number, legacyNumber),
     ...bufferClient({ key: env.BUFFER_API_KEY, organization: env.BUFFER_ORGANIZATION_ID, channelIds }, request),
   });
 }
@@ -355,6 +376,8 @@ export async function publishSocial(posts, env, { fetch = globalThis.fetch, repo
 function validatePosts(posts) {
   for (const post of posts) {
     const prefix = SITE + socialPath(post);
+    const garden = post.kind === "garden";
+    const key = (value) => typeof value === "string" && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
     const localPhoto = (photo, pattern) => typeof photo?.url === "string" &&
       photo.url.startsWith(prefix) && pattern.test(photo.url.slice(prefix.length));
     const optionalPhotos = [post.images?.linkedin, post.images?.x].filter(Boolean);
@@ -364,8 +387,9 @@ function validatePosts(posts) {
       new Set(photos.map((photo) => photo?.url)).size === photos.length &&
       photos.every((photo) => localPhoto(photo, channel === "instagram" ? /^social-[a-f0-9]{64}\.jpg$/ : /^social-[a-f0-9]{64}\.(jpg|png)$/)));
     const instagramImage = localPhoto(post.image, /^social-[a-f0-9]{64}\.jpg$/) ||
-      (post.kind === "project" ? post.image === undefined : post.image?.url === SITE + COVER);
-    if (![undefined, "project"].includes(post.kind) || !Number.isSafeInteger(post.number) || post.number < 1 ||
+      (post.kind === "project" || garden ? post.image === undefined : post.image?.url === SITE + COVER);
+    if (![undefined, "project", "garden"].includes(post.kind) ||
+        (garden && (!key(post.slug) || !key(post.gardenId) || typeof post.gardenDiscussionSource !== "boolean")) || !Number.isSafeInteger(post.number) || post.number < 1 ||
         !/^[a-f0-9]{64}$/.test(post.revision) || !Number.isFinite(Date.parse(post.updatedAt)) ||
         prefix !== post.url ||
         !instagramImage ||
@@ -384,23 +408,26 @@ export async function publishDiscord(posts, env, { fetch = globalThis.fetch, rep
   validatePosts(selected);
   const enabled = env.DISCORD_PUBLISH === "true";
   const webhook = env.DISCORD_WEBHOOK_URL ?? "";
-  const roles = selected.some((post) => post.buffer !== false) ? discordRoles(env.DISCORD_PING_ROLES) : null;
-  const roleFor = (post) => post.buffer === false ? null : roles?.[roleKind(post)];
-  if (enabled && selected.length) {
+  const gardenEnabled = enabled && env.GARDEN_PUBLISH === "true";
+  const liveGarden = gardenEnabled && selected.some((post) => post.kind === "garden");
+  const roles = selected.some((post) => post.kind !== "garden" && post.buffer !== false) ? discordRoles(env.DISCORD_PING_ROLES) : null;
+  const roleFor = (post) => post.kind === "garden" || post.buffer === false ? null : roles?.[roleKind(post)];
+  const liveOthers = enabled && selected.some((post) => post.kind !== "garden");
+  if (liveOthers || liveGarden) {
     requireProduction(env);
-    if (roles && !env.DISCORD_BOT_TOKEN) throw new PublishingError("Save the Amodeus token as DISCORD_BOT_TOKEN");
-    if (!env.GITHUB_TOKEN || !/^https:\/\/discord\.com\/api\/webhooks\/[0-9]+\/[A-Za-z0-9_-]+$/.test(webhook)) {
+    if ((roles || liveGarden) && !env.DISCORD_BOT_TOKEN) throw new PublishingError("Save the Amodeus token as DISCORD_BOT_TOKEN");
+    if (!env.GITHUB_TOKEN || (liveOthers && !/^https:\/\/discord\.com\/api\/webhooks\/[0-9]+\/[A-Za-z0-9_-]+$/.test(webhook))) {
       throw new PublishingError("Configure the Studio webhook secret before enabling Discord publishing");
     }
   }
   const request = makeRequest(fetch);
   const github = githubClient(env.GITHUB_TOKEN, request);
   return runSocial({
-    posts: selected, enabled, report, channels: ["discord"],
+    posts: selected, enabled, gardenEnabled, report, channels: ["discord"],
     messagesFor: (post) => discordPreview(post, roleFor(post)),
     channelIds: { discord: DISCORD_DESTINATION.channel },
     eligible: (post, channel) => eligibility(post, channel, github, request, !!roleFor(post)),
-    loadState: (number) => loadState(github, number),
+    loadState: (number, legacyNumber) => loadState(github, number, legacyNumber),
     ...discordClient(webhook, env.DISCORD_BOT_TOKEN, roleFor, request),
   });
 }
@@ -414,7 +441,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const discord = process.argv[3] === "--discord";
     output(discord ? "## Discord announcements\n\n" : "## Social announcements\n\n");
     if (!posts.some((post) => discord ? post.discord === true : post.buffer !== false)) {
-      output("No tagged R&D posts or projects in this deployment.\n");
+      output("No tagged R&D, Project or Garden entries in this deployment.\n");
     }
     const publish = discord ? publishDiscord : publishSocial;
     const done = await publish(posts, process.env, {

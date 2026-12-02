@@ -143,20 +143,23 @@ function mockPublisher({
     assert.equal(after, null);
     return current;
   },
-  onStateWrite = () => {},
+  onStateWrite = () => {}, legacyState, initialState,
 } = {}) {
   const calls = [];
   const reports = [];
   const states = [];
   const mutations = [];
-  let file;
-  const statePath = `https://api.github.com/repos/${REPO}/contents/${post.number}.json`;
+  let file = initialState && { sha: "initial", content: Buffer.from(JSON.stringify(initialState)).toString("base64") };
+  const statePath = `https://api.github.com/repos/${REPO}/contents/${post.kind === "garden" ? "garden-" + post.gardenId : post.number}.json`;
   return {
     calls, reports, states, mutations,
     report: (...args) => reports.push(args),
     async fetch(url, { method = "GET", body, headers } = {}) {
       const payload = body && JSON.parse(body);
       calls.push({ url, method, payload });
+      if (post.kind === "garden" && method === "GET" && new RegExp("^https://api[.]github[.]com/repos/" + REPO.replace(".", "[.]") + "/contents/[0-9]+[.]json[?]ref=" + BRANCH + "$").test(url)) {
+        return legacyState ? Response.json({ sha: "legacy", content: Buffer.from(JSON.stringify(legacyState)).toString("base64") }) : new Response(null, { status: 404 });
+      }
       if (method === "GET" && url === statePath + "?ref=" + BRANCH) {
         return file ? Response.json(file) : new Response(null, { status: 404 });
       }
@@ -456,7 +459,7 @@ test("Discord sends only to the verified Studio endpoint, with mentions disabled
   const before = mock.calls.length;
   assert.equal(await publishDiscord([{ ...post, revision: "a".repeat(64) }], discordEnv, mock), true);
   assert.deepEqual(mock.calls.slice(before).map(({ method, url }) => [method, url]), [
-    ["GET", `https://api.github.com/repos/${REPO}/contents/${post.number}.json?ref=${BRANCH}`],
+    ["GET", `https://api.github.com/repos/${REPO}/contents/${post.kind === "garden" ? "garden-" + post.gardenId : post.number}.json?ref=${BRANCH}`],
   ], "a later deployment cannot replay a confirmed send");
 });
 
@@ -559,7 +562,7 @@ test("an accepted Discord announcement stays accepted after switching labels and
   const before = mock.calls.length;
   assert.equal(await publishDiscord([updated], discordEnv, mock), true);
   assert.deepEqual(mock.calls.slice(before).map(({ method, url }) => [method, url]), [
-    ["GET", `https://api.github.com/repos/${REPO}/contents/${post.number}.json?ref=${BRANCH}`],
+    ["GET", `https://api.github.com/repos/${REPO}/contents/${post.kind === "garden" ? "garden-" + post.gardenId : post.number}.json?ref=${BRANCH}`],
   ]);
   assert.equal(mock.submissions.length, 1);
   assert.equal(mock.states.length, 2);
@@ -1716,4 +1719,98 @@ test("a summary-only manifest still previews copy and supplies the LinkedIn card
     [legacy, "x", "preview", { text: fullCopy + xSuffix }],
     [legacy, "instagram", "preview", { text: fullCopy + instagramSuffix, image: candidate.image }],
   ]);
+});
+
+test("Garden announcements preview, send once through Amodeus, and retain identity after transfer (task 0026)", async () => {
+  const post = {
+    kind: "garden", gardenId: "canopy", slug: "canopy-fieldwork", gardenDiscussionSource: true,
+    number: 201, title: "Canopy", summary: "Comparing plots.", text: "Comparing plots.",
+    url: "https://emilianomanaloiv.github.io/garden/canopy-fieldwork/",
+    updatedAt: "2026-12-02T12:00:00Z", revision: "a".repeat(64), discord: true,
+  };
+  const label = (name) => ({ name });
+  const publish = label("garden: publish");
+  const sharing = [label("share: discord"), label("share: social")];
+  let current = {
+    number: 201, title: "Canopy", updatedAt: post.updatedAt, category: { name: "Garden" },
+    author: { login: "EmilianoManaloIV" },
+    body: '---\n{"visibility":"published","id":"canopy","slug":"canopy-fieldwork","created":"2026-12-02","type":"Field note","stage":"Seed"}\n---\nField notes.',
+    labels: { nodes: [publish, ...sharing] },
+  };
+  const fixture = () => mockPublisher({ post, loadCurrent: () => current });
+  const preview = fixture();
+  const settings = { ...discordEnv, GARDEN_PUBLISH: "true", DISCORD_BOT_TOKEN: "mock-token" };
+  assert.equal(await publishDiscord([post], { ...settings, GARDEN_PUBLISH: "" }, preview), true);
+  assert.equal(preview.calls.length, 0);
+  assert.equal(preview.reports[0][3].text, "Virtual Garden");
+  assert.equal(preview.reports[0][3].role, undefined);
+
+  const bot = { id: "1576831111111111111", username: "Amodeus", bot: true };
+  const sent = [];
+  const mock = fixture();
+  let botId = "1576862150499242056";
+  let permissions = "19456";
+  const fetch = async (url, options) => {
+    if (!url.startsWith("https://discord.com/")) return mock.fetch(url, options);
+    assert.equal(options.headers.Authorization, "Bot mock-token");
+    const path = new URL(url).pathname;
+    if (path === "/api/v10/users/@me") return Response.json({ ...bot, id: botId });
+    if (path === "/api/v10/channels/" + studio.channel_id) {
+      return Response.json({ id: studio.channel_id, guild_id: studio.guild_id,
+        permission_overwrites: [{ type: 1, id: botId, allow: permissions, deny: "0" }] });
+    }
+    assert.equal(path, "/api/v10/channels/" + studio.channel_id + "/messages");
+    assert.equal(options.method, "POST");
+    const message = JSON.parse(options.body);
+    assert.deepEqual(message.allowed_mentions, { parse: [] });
+    assert.equal(message.content, undefined);
+    assert.match(message.embeds[0].fields[0].value, /Read in the Garden.*Discuss this entry/);
+    sent.push(message);
+    return Response.json({ ...discordMessage, author: { id: botId }, mention_roles: [] });
+  };
+  const io = { ...mock, fetch };
+  current.labels.nodes = sharing;
+  await publishDiscord([post], settings, io);
+  assert.equal(sent.length, 0, "withdrawing a source blocks delivery");
+  current.labels.nodes = [publish, ...sharing];
+  permissions = "3072";
+  await publishDiscord([post], settings, io);
+  assert.equal(sent.length, 0, "missing Embed Links blocks delivery");
+  permissions = "19456";
+  botId = "1576831111111111111";
+  await publishDiscord([post], settings, io);
+  assert.equal(sent.length, 0, "a different bot with the same name cannot send");
+  botId = "1576862150499242056";
+  const migrated = mockPublisher({ post, current, legacyState: { discord: { status: "accepted" } }, initialState: { discord: { status: "not_sent" } } });
+  assert.equal(await publishDiscord([post], settings, migrated), true);
+  assert.equal(migrated.states.at(-1).discord.status, "accepted");
+  assert.equal(await publishDiscord([post], settings, io), true);
+  assert.equal(await publishDiscord([post], settings, io), true);
+  current = { ...current, number: 202, labels: { nodes: sharing } };
+  assert.equal(await publishDiscord([{ ...post, number: 202, gardenDiscussionSource: false }], settings, io), true);
+  assert.equal(sent.length, 1);
+  assert.ok(mock.calls.some(({ url }) => url.includes("/contents/garden-canopy.json")));
+});
+
+test("Garden shares reach LinkedIn and X while Instagram waits for an eligible photo (task 0026)", async () => {
+  const post = {
+    kind: "garden", gardenId: "field", slug: "field", gardenDiscussionSource: true,
+    number: 203, title: "Field note", summary: "Field observation", text: "Field observation",
+    url: "https://emilianomanaloiv.github.io/garden/field/",
+    updatedAt: "2026-12-02T12:00:00Z", revision: "a".repeat(64), discord: true,
+  };
+  const current = {
+    number: post.number, title: post.title, updatedAt: post.updatedAt, category: { name: "Garden" },
+    author: { login: "EmilianoManaloIV" },
+    body: '---\n{"visibility":"published","id":"field","created":"2026-12-02","type":"Field note","stage":"Seed"}\n---\nField observation',
+    labels: { nodes: [{ name: "garden: publish" }, { name: "share: social" }] },
+  };
+  const gardenEnv = { ...env, GARDEN_PUBLISH: "true" };
+  const stale = mockPublisher({ post, current, page: "" });
+  await publishSocial([post], gardenEnv, stale);
+  assert.equal(stale.mutations.length, 0);
+  const mock = mockPublisher({ post, current });
+  await publishSocial([post], gardenEnv, mock);
+  assert.deepEqual(mock.mutations.map(({ input }) => input.channelId), [ids.linkedin, ids.x]);
+  assert.ok(mock.reports.some(([, channel, status]) => channel === "instagram" && status.includes("Garden photo")));
 });

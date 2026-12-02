@@ -66,11 +66,11 @@ test("no built page has an unfilled template value or build marker", () => {
 // page must be one the site itself uses or the sanitizer allows. Attribute *values* are
 // only checked for URLs, so harmless visitor text ("javascript: is a language") passes.
 const SAFE_TAGS = new Set(("a article b blockquote body br button canvas code del details div em figcaption figure footer " +
-  "h1 h2 h3 h4 h5 h6 head header hr html i img ins kbd li link main meta nav ol p pre s script section span strong " +
+  "h1 h2 h3 h4 h5 h6 head header hr html i img input ins kbd label li link main meta nav ol p pre s script section span strong " +
   "sub summary sup table tbody td th thead time title tr ul video " +
   // The social icons' own inline SVG (ADR 0017); a test below keeps SVG to those lists.
   "svg rect circle path").split(" "));
-const SAFE_ATTRS = /^(alt|align|as|charset|class|content|controls|crossorigin|datetime|download|height|href|http-equiv|id|lang|loading|loop|media|muted|name|playsinline|preload|property|rel|role|src|start|tabindex|title|type|width|aria-[a-z]+|data-[a-z-]+)$/;
+const SAFE_ATTRS = /^(alt|align|as|charset|class|content|controls|crossorigin|datetime|download|for|height|href|http-equiv|hidden|id|lang|loading|loop|max|media|min|muted|name|playsinline|preload|property|rel|role|src|start|tabindex|title|type|value|width|aria-[a-z]+|data-[a-z-]+)$/;
 // Presentation attributes, accepted only on the icon SVG tags themselves.
 const SVG_TAGS = new Set(["svg", "rect", "circle", "path"]);
 const SVG_ATTRS = /^(viewbox|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin|focusable|x|y|rx|cx|cy|r|d)$/;
@@ -239,11 +239,11 @@ test("the nav links whole pages only, and each page marks its own (ADR 0015)", (
   const nav = html("index.html").match(/<ul class="nav-list">([\s\S]*?)<\/ul>/)[1];
   const hrefs = [...nav.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]);
   // (task 0002: Projects joined the nav as 02, between About and R&D)
-  assert.deepEqual(hrefs, ["/", "/about/", "/projects/", "/rd/", "/guestbook/"], "Home, About, Projects, R&D, Guestbook, with no #section links");
+  assert.deepEqual(hrefs, ["/", "/about/", "/projects/", "/rd/", "/guestbook/", "/garden/"], "Home, About, Projects, R&D, Guestbook, Garden, with no #section links");
   const numbers = [...nav.matchAll(/<span class="nav-index" aria-hidden="true">(\d{2})<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(numbers, ["00", "01", "02", "03", "04"], "numbered in order, with no gaps");
+  assert.deepEqual(numbers, ["00", "01", "02", "03", "04", "05"], "numbered in order, with no gaps");
   const names = [...nav.matchAll(/<\/span> ([^<]+)<\/a>/g)].map((m) => m[1]);
-  assert.deepEqual(names, ["Home", "About", "Projects", "R&amp;D", "Guestbook"]);
+  assert.deepEqual(names, ["Home", "About", "Projects", "R&amp;D", "Guestbook", "Garden"]);
   const marks = (file) => html(file).match(/<a href="([^"]+)" aria-current="page">/g) ?? [];
   assert.deepEqual(marks("index.html"), ['<a href="/" aria-current="page">']);
   assert.deepEqual(marks("about/index.html"), ['<a href="/about/" aria-current="page">']);
@@ -252,6 +252,9 @@ test("the nav links whole pages only, and each page marks its own (ADR 0015)", (
   assert.ok(pages.includes("projects/index.html"));
   for (const page of pages.filter((p) => p.startsWith("projects/"))) {
     assert.deepEqual(marks(page), ['<a href="/projects/" aria-current="page">'], page);
+  }
+  for (const page of pages.filter((p) => p.startsWith("garden/"))) {
+    assert.deepEqual(marks(page), ['<a href="/garden/" aria-current="page">'], page);
   }
   // The 404 and the QR card belong to no section, so neither marks one.
   for (const page of ["404.html", "card/index.html"]) {

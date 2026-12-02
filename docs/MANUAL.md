@@ -413,3 +413,56 @@ After any change, browsers may show the old page for up to 10 minutes.
 5. To rebuild by hand, open the **Test and deploy** workflow and click **Run workflow**.
 
 The hourly rebuild pauses after 60 days without any activity in the repository. Any post, comment, or manual run starts it again.
+
+
+## Virtual Garden
+
+To publish from GitHub, create an announcement-style Discussion category named **Garden** and a label named **garden: publish**. Write the Discussion from the site owner's account and apply the label when ready. Put the front matter below at the start of the Discussion body. Use the GitHub editor's Write tab for the source. To publish from Git, place a Markdown file under **content/garden/published/** and use the usual site PR workflow. Keep private drafts outside the public repository and public Discussions. An unlabeled Discussion is still readable on GitHub.
+
+~~~markdown
+---
+{
+  "id": "example",
+  "title": "Example entry",
+  "visibility": "published",
+  "created": "2026-12-02",
+  "type": "Research note",
+  "stage": "Seed",
+  "summary": "A placeholder summary for this example.",
+  "topics": ["Example"]
+}
+---
+
+## A stable heading {#method}
+
+Write in Markdown. Use [[another-entry#method|its method]] to link by ID.
+Use a note here[^method].
+
+[^method]: Footnote text goes here.
+
+::: Sidenote
+This appears alongside the text on a wide screen and in reading order on phones.
+:::
+~~~
+
+Use lowercase letters, digits and hyphens for the permanent **id** and optional **slug**. The slug defaults to the ID and becomes the last part of the URL. Keep both when retitling or migrating an entry. A Discussion can omit **title** to use the GitHub title. Use ISO dates and set **revised** when editing. Use **epistemic** for a plain-language account of the basis of a claim. Growth stages are Seed, Developing, Evergreen, Dormant, Reconsidered and Retracted. A retracted entry stays accessible at its original address with a prominent notice.
+
+The content types are Essay, Evergreen note, Research note, Field note, Literature review, Book annotation, Aphorism, Technical experiment, Philosophical inquiry, Thought experiment, Design pattern, Open question, Creative work, Interactive explanation, Project reflection and Bibliography. Use **startingPoint: true** to feature an entry, and **trails** for an array of named research trails. Entries of type Bibliography, Book annotation and Literature review appear in the Reading Library.
+
+Optional fields include **ai** for your AI disclosure, **related** objects such as {"id":"another-entry","relation":"Extends"}, **references** objects with title and optional author, publication, date, pages, url or doi, and **revisions** objects with date, change and optional reason, evidence, assumption or withdrawn. Set a reference’s optional **id**, such as **field-survey**, and cite it in the text with **[@field-survey]**. The reference includes a link back to each citation. Relations can be Supports, Challenges, Extends, Inspired by, Depends on, Revises, Contradicts or Related to. Contextual and typed links both create backlinks. An unavailable Garden target is reported during the build and displayed as plain text.
+
+Supported Markdown includes paragraphs, headings, simple ordered and unordered lists, block quotes, fenced code, inline code, emphasis, strikeout, links, GitHub-hosted image attachments with alt text, and footnotes with return links. Editorial blocks take the form **::: Name** followed by paragraphs and a closing **:::**. The names are Epigraph, Marginalia, Sidenote, Endnote, Postscript, Addendum, Corrigendum, Afterword, Scholarly commentary, Glossary, Definition, Axiom, Hypothesis, Thought experiment, Counterargument, Open question, Author reflection, Retraction, Related readings, Epistemic disclosure and AI-assistance disclosure. Use a GitHub attachment for an authored diagram. Code examples are displayed as text, with basic highlighting for JavaScript fences. Use **demo: cube-projection** to include the built-in keyboard-operable example. Its static explanation is available without JavaScript. Add a new demo only as reviewed first-party code with a static explanation.
+
+Edit an entry in its original source to update it. Remove the file or remove **garden: publish** from the source Discussion to withdraw it after the next successful deployment. To move an entry to Markdown, preserve its ID and slug, set the file's optional **discussion** to the original Discussion number if you want discussion or sharing, then remove **garden: publish**. The companion must remain an owner-authored Garden Discussion with matching ID and slug in its public metadata. Announcements already delivered remain visible on their respective channels until moderated there.
+
+### Share a Garden entry
+
+Add **share: discord** for an Amodeus announcement in Studio's **#website-updates**. Use **share: social** for the existing LinkedIn, X, Instagram and Discord workflow. Add **share: linkedin-gallery** to request the existing LinkedIn gallery format. Instagram holds its delivery when there is no eligible JPEG. Other eligible destinations can still deliver. The dedicated **GARDEN_PUBLISH** Actions variable defaults to preview. Once you approve the rollout, set it to **true** along with the existing switches for the destinations you want. The existing Amodeus bot needs View Channel, Send Messages and Embed Links in the announcement channel. Garden messages carry no role mentions.
+
+The workflow matches the live page revision and checks the current GitHub labels before delivering. Each destination records delivery against the permanent Garden ID. Checking the same entry again, editing it or transferring it to a file uses the same delivery identity. An ambiguous delivery is retained for review; inspect it before any manual retry.
+
+### Maintain the Garden
+
+**tools/garden.mjs** owns the content schema, navigation and renderer. Start there when adding a metadata field or a literary component. **tools/build.mjs** owns source loading, media localization and output. **tools/social.mjs** defines the handoff and message text. **tools/publish-social.mjs** checks production eligibility, destination permissions and delivery state. The search page uses **js/gardensearch.js** to filter its prebuilt public index locally. The ordinary index, entry pages, exports and reading lists work without JavaScript.
+
+Run the offline, fixture and live builds and their tests before shipping code. To see the Garden fixture locally, run **node tools/build.mjs --fixture test/fixtures/garden-discussions.json --out _garden-preview**. Serve that output with the usual local preview server. The fixture contains example material only. The live site will show an empty Garden until the first entry is published.
