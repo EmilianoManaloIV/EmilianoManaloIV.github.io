@@ -49,6 +49,8 @@ Studio Discord has an optional join icon, a Discord-only `share: discord` label,
 
 ## What I built
 
+R&D and Projects authors can use GitHub forms with optional listing text and a project URL. Existing freeform Discussions still publish.
+
 R&D and Projects write-ups preserve code formatting, checklist states, tables,
 alerts, heading links, and footnotes from GitHub Discussions.
 
@@ -112,7 +114,7 @@ You need Node (24, as CI uses). Python is used only to serve the preview.
 ```bash
 node tools/build.mjs --offline                                # build _site/ without posts
 node tools/build.mjs --fixture test/fixtures/discussions.json # build with sample posts and comments
-node --test                                                   # 404 tests on the sample build, including one todo
+node --test                                                   # 418 tests on the sample build, including one todo
 py -m http.server 8000 --directory _site                      # preview at http://localhost:8000
 ```
 

@@ -92,12 +92,12 @@ Your About & CV page has a **Download CV (PDF)** link to [`assets/cv/emiliano-ma
 
 1. Open **Discussions** and click **New discussion**.
 2. Pick the **R&D** category.
-3. Write a title and the post. Markdown works: headings, lists, code blocks, links, and images or [video clips](#add-a-video-clip) you drag in.
+3. Enter a title and write in **Article**. Optionally fill **R&D summary** with plain text for the listing and link preview. Markdown works: headings, lists, code blocks, links, and images or [video clips](#add-a-video-clip) you drag in.
 4. Click **Start discussion**.
 
 The post appears on the [R&D page](https://emilianomanaloiv.github.io/rd/), newest first, and gets its own page at `/rd/<number>-<title>/`. Visitors can comment on it with a GitHub account, and their comments show under the post.
 
-The first paragraph containing text becomes the summary on the R&D page and in link previews. Images and clips are copied onto the site.
+When the summary is blank, the first paragraph containing text becomes the summary on the R&D page and in link previews. Images and clips are copied onto the site.
 
 ### Format a write-up
 
@@ -327,17 +327,13 @@ Restore the state file from its history before resuming if it ever goes missing.
 1. Open **Discussions** and click **New discussion**.
 2. Pick the **Projects** category.
 3. Use the project's name as the title.
-4. If the project has a link, make it the **first line**, with nothing else on that line:
-
-   ```
-   Link: https://github.com/EmilianoManaloIV/blendity
-   ```
-
-   It becomes the orange "Blendity link" button. With no `Link:` line, there is no button.
-5. Write the description. The first paragraph becomes the text on the project's card.
+4. Optionally paste a full HTTPS address in **Project URL** for the project button.
+5. Write in **Write-up**. Use **Project description** for a short card introduction, or leave it blank to use the opening text.
 6. Drag in a screenshot or render. The first image becomes the card picture. With no image, the first [video clip](#add-a-video-clip) is used instead, and with neither, the card shows a placeholder.
 7. Click **Start discussion**.
 8. In the right sidebar, open **Labels** and pick the project's skills. See the next section.
+
+When editing a submitted form, keep the generated field headings in order. For new submissions, an opening `### Article` (R&D) or `### Write-up` (Projects) marks the start of form writing even when optional fields are omitted. Older freeform projects still support a first line of `Link: https://…` for the button. Older freeform R&D posts also continue to publish. Skills, opinion and announcements use their existing labels.
 
 The project shows up on your [Projects page](https://emilianomanaloiv.github.io/projects/), newest first, with its own page at `/projects/<number>-<title>/` where visitors can comment. The home page previews your two newest projects and links to the Projects page for the rest.
 

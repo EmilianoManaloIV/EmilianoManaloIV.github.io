@@ -39,3 +39,7 @@ Projects use the same pipeline as posts, with three conventions.
 Projects now have their own page, `/projects/`, which lists every card, newest first. The home page's
 Projects section previews only the two newest and links to it, so the home page no longer grows with every
 project. See ADR 0019.
+
+## Category form amendment (task 0028)
+
+The native Projects form accepts an optional HTTPS URL and card description. The Write-up contains the article and media. Freeform projects keep the first-line Link convention. Labels remain authoritative for skills and sharing. [GitHub discussion forms](https://docs.github.com/en/discussions/managing-discussions-for-your-community/syntax-for-discussion-category-forms).

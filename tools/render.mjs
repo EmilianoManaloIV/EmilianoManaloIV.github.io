@@ -546,6 +546,10 @@ export const readingMinutes = (html) => Math.max(1, Math.round(plainText(html).s
 export function summary(html, { skipEmpty = false } = {}) {
   const paragraphs = String(html).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi).map(([, text]) => plainText(text));
   const first = (skipEmpty ? paragraphs.find(Boolean) : paragraphs.next().value) ?? plainText(html);
+  return shortSummary(first);
+}
+
+export function shortSummary(first) {
   if (first.length <= 160) return first;
   return `${first.slice(0, 157).replace(/\s+\S*$/, "")}…`;
 }
