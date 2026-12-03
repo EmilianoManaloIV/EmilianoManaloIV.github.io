@@ -83,17 +83,18 @@ test("R&D publication, discovery and sharing use the Discussion creation date ac
   assert.equal(socialKind(malformed), "garden");
   const published = snapshot(atCutoff);
   const landing = published.read("rd/index.html").split("<main")[1].split("</main>")[0];
-  assert.ok(landing.includes('href="/garden/"'));
-  assert.ok(landing.includes('href="/rd/311-field-journal-311/"'));
+  const earlier = landing.match(/<section\b[^>]*id="entries"[^>]*>([\s\S]*?)<\/section>/)[1];
+  assert.ok(earlier.includes('href="/rd/311-field-journal-311/"'));
   assert.match(published.read("rd/311-field-journal-311/index.html"), /<p>Field observation\.<\/p>/);
   assert.ok(!published.paths.includes("garden/discussion-311"));
-  const latestLinks = [...landing.matchAll(/href="\/garden\/discussion-(31[234])\/"/g)].map(([, n]) => n);
+  const recent = landing.match(/<section\b[^>]*id="recent"[^>]*>([\s\S]*?)<\/section>/)[1];
+  const latestLinks = [...recent.matchAll(/href="\/garden\/discussion-(31[234])\/"/g)].map(([, n]) => n);
   assert.deepEqual(latestLinks, ["313", "314", "312"]);
   for (const number of [312, 313, 314]) {
     const path = "/garden/discussion-" + number + "/";
     assert.ok(published.read(path + "index.html").includes('<link rel="canonical" href="' + site + path + '">'));
     assert.equal(parseEntry(published.read(path + "entry.md")).body, "Field observation.");
-    for (const file of ["garden/index.html", "garden/search/index.html", "garden/feed.xml", "sitemap.xml"]) {
+    for (const file of ["rd/index.html", "garden/feed.xml", "sitemap.xml"]) {
       assert.ok(published.read(file).includes(path), path + " missing from " + file);
     }
   }
@@ -174,10 +175,11 @@ test("Duplicate Garden note definitions and explicit anchors fail with a diagnos
 
 test("The offline build publishes repository Markdown from the publication folder (task 0026)", (t) => {
   const workspace = build((cleanup) => t.after(cleanup), ["--offline"], {
-    "content/garden/published/local.md": markdown({}, "Local-only field observation."),
+    "content/garden/published/local.md": markdown({ type: "Literature review" }, "Local-only field observation."),
     "content/garden/drafts/draft.md": markdown({ id: "local-draft", title: "FIXTURE-PRIVATE-LOCAL" }, "FIXTURE-PRIVATE-LOCAL"),
   });
-  assert.ok(workspace.read("garden/index.html").includes('href="/garden/local-fieldwork/"'));
+  const library = workspace.read("rd/index.html").match(/<section\b[^>]*id="library"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(library?.includes("<h3>Reading library</h3>") && library.includes('href="/garden/local-fieldwork/"'));
   assert.match(workspace.read("garden/local-fieldwork/index.html"), /Local-only field observation\./);
   assert.match(workspace.read("garden/feed.xml"), /<title>Local fieldwork<\/title>/);
   assert.equal(parseEntry(workspace.read("garden/local-fieldwork/entry.md")).id, "local-fieldwork");
@@ -189,7 +191,19 @@ test("The offline build publishes repository Markdown from the publication folde
 describe("Garden Discussion fixture build (task 0026)", () => {
   let built;
   let cleanup;
-  before(() => { built = build((fn) => { cleanup = fn; }, ["--fixture", fixturePath]); });
+  const legacyPath = "/rd/44-earlier-field-notes/";
+  before(() => {
+    const longParagraph = "Published observations continue. ".repeat(180);
+    const legacyBody = "An earlier field report.\n\n" + longParagraph + "Legacy final sentence.";
+    const legacy = { ...canopy, number: 44, title: "Earlier field notes", category: { name: "R&D" },
+      url: "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/44",
+      labels: { nodes: [{ name: "opinion" }] }, body: legacyBody,
+      bodyHTML: "<p>" + legacyBody.replace("\n\n", "</p><p>") + "</p>" };
+    const mixed = { ...JSON.parse(readFileSync(fixturePath, "utf8")), discussions: [
+      { ...canopy, body: canopy.body + "\n\n" + longParagraph + "Garden final sentence." }, ...discussions.slice(1), legacy,
+    ] };
+    built = build((fn) => { cleanup = fn; }, ["--fixture", "mixed.json"], { "mixed.json": JSON.stringify(mixed) });
+  });
   after(() => cleanup?.());
 
   test("Only published owner entries have public pages and discovery metadata", () => {
@@ -202,19 +216,25 @@ describe("Garden Discussion fixture build (task 0026)", () => {
     assert.match(built.log, /Garden discussion #206: invalid references/);
     const sitemap = built.read("sitemap.xml");
     assert.ok(sitemap.includes("<loc>" + site + canopyPath + "</loc><lastmod>2026-10-18</lastmod>"));
-    const index = built.read("garden/index.html");
-    assert.match(index, /<section id="start"><h2>Start here<\/h2>.*Canopy &amp; Ground/);
-    assert.match(index, /<section id="questions"><h2>Open questions<\/h2>.*Rain log/);
-    assert.match(index, /<h3>Field methods<\/h3>/);
-    assert.match(index, /<h3>Urban ecology<\/h3>/);
+    const index = built.read("rd/index.html");
+    for (const [id, title, child] of [
+      ["start", "Start here", canopyPath], ["topics", "Topics", "<h4>Field methods</h4>"],
+      ["types", "Entry types", "<h4>Field note</h4>"], ["recent", "Recently revised", canopyPath],
+      ["questions", "Open questions", rainPath], ["trails", "Research trails", "<h4>Urban ecology</h4>"],
+    ]) {
+      const section = index.match(new RegExp('<section\\b[^>]*id="' + id + '"[^>]*>([\\s\\S]*?)</section>'))?.[1];
+      assert.ok(section?.includes("<h3>" + title + "</h3>") && section.includes(child), "Browse group " + id);
+    }
   });
 
   test("Visitors can follow anchored links, note returns, references and backlinks", () => {
     const article = built.read("garden/canopy-fieldwork/index.html");
     const target = built.read("garden/rain-log/index.html");
+    for (const entry of [article, target]) assert.match(entry, /<p class="eyebrow">[^<]*<a href="\/rd\/#garden">/);
     assert.ok(article.includes('<link rel="canonical" href="' + site + canopyPath + '">'));
     assert.ok(article.includes('href="' + rainPath + '#section-baseline">rainfall baseline</a>'));
     assert.match(target, /<h2 id="section-baseline">Baseline<\/h2>/);
+    assert.match(target, /<a href="\/rd\/#topics">Browse field topics<\/a>/);
     assert.match(target, /<details data-garden-demo><summary>Try a cube projection<\/summary>/);
     assert.match(target, /src="\/js\/gardendemo\.js\?v=[a-f0-9]{10}"/);
     assert.doesNotMatch(article, /gardendemo\.js/);
@@ -239,18 +259,50 @@ describe("Garden Discussion fixture build (task 0026)", () => {
     }
   });
 
-  test("The feed and no-script search list expose published entries", () => {
+  test("The Garden feed keeps its published entries", () => {
     const feed = built.read("garden/feed.xml");
     assert.match(feed, /<feed xmlns="http:\/\/www\.w3\.org\/2005\/Atom">/);
     assert.ok(feed.includes('<link rel="self" href="' + site + '/garden/feed.xml"/>'));
     assert.equal((feed.match(/<entry>/g) ?? []).length, 2);
     assert.ok(feed.includes("<entry><id>" + site + canopyPath + "</id><title>Canopy &amp; Ground</title>"));
     assert.match(feed, /<updated>2026-10-18T00:00:00Z<\/updated>.*<published>2026-10-01T00:00:00Z<\/published>/);
-    const search = built.read("garden/search/index.html");
-    assert.match(search, /<label for="garden-query">Search entries<\/label>/);
-    assert.match(search, /<script type="module" src="\/js\/gardensearch\.js\?v=[a-f0-9]+"><\/script>/);
-    assert.match(search, /<ul data-garden-results><li data-garden-text="[^"]*Groundcover observations[^"]*"><a href="\/garden\/canopy-fieldwork\/">/);
-    assert.ok(search.includes('href="' + rainPath + '">Rain log</a>'));
+  });
+
+  test("Inline R&D search has one result per published article with tags and text through its final paragraph (task 0031)", () => {
+    const page = built.read("rd/index.html");
+    const panel = page.match(/<(?:div|section)\b[^>]*\bid="search"[^>]*>([\s\S]*?<\/ul>)/)?.[1];
+    assert.ok(panel, "Search panel at /rd/#search");
+    assert.match(panel, /<label\b[^>]*for="garden-query"[^>]*>\s*Search R(?:&amp;|&)D\s*<\/label>/);
+    assert.match(panel, /<input\b(?=[^>]*\bid="garden-query")(?=[^>]*\btype="search")[^>]*>/);
+    assert.match(panel, /\brole="status"/);
+    assert.match(page, /<script\b[^>]*src="\/js\/gardensearch\.js\?v=[a-f0-9]+"/);
+    const list = panel.match(/<ul\b(?=[^>]*\bdata-garden-results\b)(?=[^>]*\shidden\b)[^>]*>([\s\S]*?)<\/ul>/)?.[1];
+    assert.ok(list, "Search results start hidden");
+    const rows = [...list.matchAll(/<li\b[^>]*\bdata-garden-text="([^"]*)"[^>]*>[\s\S]*?<a\b[^>]*href="([^"]+)"[\s\S]*?<\/li>/g)];
+    assert.deepEqual(rows.map(([, , path]) => path).sort(), [canopyPath, rainPath, legacyPath].sort());
+    for (const [path, terms] of [
+      [canopyPath, ["Field methods", "Field note", "Groundcover observations", "Garden final sentence."]],
+      [rainPath, ["Open question", "Record daily rainfall."]],
+      [legacyPath, ["opinion", "An earlier field report.", "Legacy final sentence."]],
+    ]) {
+      const [, metadata] = rows.find(([, , href]) => href === path);
+      for (const term of terms) assert.ok(metadata.toLowerCase().includes(term.toLowerCase()), path + " missing " + term);
+    }
+    assert.ok(built.read(legacyPath + "index.html").includes('<link rel="canonical" href="' + site + legacyPath + '">'));
+  });
+
+  test("Old directory links redirect to inline R&D sections and disappear from site navigation and sitemap (task 0031)", () => {
+    for (const [path, id] of [["/garden/", "garden"], ["/garden/search/", "search"]]) {
+      const redirect = built.read(path + "index.html");
+      assert.ok(redirect.includes('content="0; url=/rd/#' + id + '"'));
+      assert.ok(redirect.includes('href="/rd/#' + id + '"'));
+      assert.ok(built.read("rd/index.html").includes('id="' + id + '"'));
+      assert.ok(!built.read("sitemap.xml").includes("<loc>" + site + path + "</loc>"));
+    }
+    for (const file of built.paths.filter((path) => path.endsWith(".html"))) {
+      const page = built.read(file);
+      if (!page.includes('http-equiv="refresh"')) assert.doesNotMatch(page, /href="(?:https:\/\/emilianomanaloiv\.github\.io)?\/garden\/(?:search\/)?(?:[?#][^"]*)?"/, file);
+    }
   });
 
   test("Portable Markdown re-imports without a Discussion and keeps public relations and notes", () => {

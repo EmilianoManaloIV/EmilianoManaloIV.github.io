@@ -226,9 +226,10 @@ function renderEntry(entry, compiled, lookup, warn) {
     try { parsed = new URL(url, site); } catch { return undefined; }
     if (parsed.origin !== site || !parsed.pathname.startsWith("/garden/")) return undefined;
     const { pathname, search, hash } = parsed;
-    if (["/garden/", "/garden/index.html", "/garden/feed.xml"].includes(pathname)) return undefined;
+    if (pathname === "/garden/feed.xml") return undefined;
+    if (["/garden/", "/garden/index.html"].includes(pathname)) return { href: "/garden/" + hash };
     if (["/garden/search", "/garden/search/", "/garden/search/index.html"].includes(pathname)) {
-      return { href: "/garden/search/" + search + hash };
+      return { href: "/rd/#search" };
     }
     const match = /^\/garden\/([a-z0-9-]+)(?:\/(index\.html|entry\.md)?)?$/.exec(pathname);
     if (!match) return null;
@@ -436,7 +437,7 @@ export function gardenArticle(entry, all, companion, article, notes = entry.note
     [[reason, "Reason"], [evidence, "Evidence"], [assumption, "Assumption"], [withdrawn, "Withdrawn"]]
       .filter(([value]) => value).map(([value, label]) => "<br><strong>" + label + "</strong> · " + h(value)).join("")));
   const demo = entry.demo === "cube-projection" ? '<details data-garden-demo><summary>Try a cube projection</summary><p>Turning the cube changes how its edges overlap. The nearer vertices appear larger because of perspective.</p><div data-garden-rotate hidden><label for="garden-angle">Cube rotation</label><input id="garden-angle" type="range" min="0" max="360" value="35"><canvas aria-hidden="true" width="320" height="180"></canvas></div></details>' : "";
-  return '<article class="section post garden"><div class="container prose"><p class="eyebrow">' + link("/garden/", "Virtual Garden") +
+  return '<article class="section post garden"><div class="container prose"><p class="eyebrow">' + link("/rd/#garden", "Virtual Garden") +
     " / " + h(entry.type) + " · " + h(entry.stage) + "</p><h1>" + h(entry.title) + "</h1>" +
     '<p class="note">' + details.join(" · ") + "</p>" +
     (entry.summary ? '<p class="garden-summary">' + h(entry.summary) + "</p>" : "") +
@@ -456,6 +457,7 @@ export function recentGardenLinks(entries) {
 }
 
 export function gardenIndex(entries) {
+  if (!entries.length) return "<p>No Garden entries have been published yet.</p>";
   const groups = (values) => {
     const groups = new Map();
     for (const entry of entries) for (const value of values(entry)) {
@@ -463,29 +465,26 @@ export function gardenIndex(entries) {
       groups.get(value).push(entry);
     }
     return [...groups].sort(([a], [b]) => a.localeCompare(b, "en")).map(([name, items]) =>
-      "<h3>" + h(name) + "</h3>" + list(items.map(entryLink))).join("");
+      "<h4>" + h(name) + "</h4>" + list(items.map(entryLink))).join("");
   };
-  const indexSection = (id, name, items) => items ? '<section id="' + id + '"><h2>' + name + "</h2>" + items + "</section>" : "";
-  return '<div class="section garden"><div class="container prose"><h1>Virtual Garden</h1>' +
-    "<p>Notes, research, and experiments open to revision.</p>" +
-    (entries.length ? '<p>' + link("/garden/search/", "Search entries") + " · " + link("/garden/feed.xml", "Atom feed") + "</p>" : "<p>No entries have been published yet. " + link("/garden/feed.xml", "Atom feed") + "</p>") +
-    indexSection("start", "Start here", list(entries.filter((e) => e.startingPoint).map(entryLink))) +
-    indexSection("topics", "Topics", groups((e) => e.topics)) +
-    indexSection("types", "Entry types", groups((e) => [e.type])) +
-    indexSection("recent", "Recently revised", recentGardenLinks(entries)) +
-    indexSection("questions", "Open questions", list(entries.filter((e) => e.type === "Open question").map(entryLink))) +
-    indexSection("trails", "Research trails", groups((e) => e.trails)) +
-    indexSection("library", "Reading library", list(entries.filter((e) => ["Bibliography", "Book annotation", "Literature review"].includes(e.type)).map(entryLink))) +
-    "</div></div>";
+  const section = (id, name, items) => items ? '<section id="' + id + '"><h3>' + name + "</h3>" + items + "</section>" : "";
+  return section("recent", "Recently revised", recentGardenLinks(entries)) +
+    '<details><summary>Browse the Garden by topic, type, or trail</summary>' +
+    section("start", "Start here", list(entries.filter((e) => e.startingPoint).map(entryLink))) +
+    section("topics", "Topics", groups((e) => e.topics)) +
+    section("types", "Entry types", groups((e) => [e.type])) +
+    section("questions", "Open questions", list(entries.filter((e) => e.type === "Open question").map(entryLink))) +
+    section("trails", "Research trails", groups((e) => e.trails)) +
+    section("library", "Reading library", list(entries.filter((e) => ["Bibliography", "Book annotation", "Literature review"].includes(e.type)).map(entryLink))) +
+    "</details>";
 }
 
-export function gardenSearch(entries) {
-  return '<div class="section garden"><div class="container prose"><h1>Search the Garden</h1>' +
-    '<p>' + link("/garden/", "Browse the Garden") + '</p><div data-garden-controls hidden>' +
-    '<label for="garden-query">Search entries</label> <input id="garden-query" type="search">' +
-    '<p role="status" data-garden-count></p></div><ul data-garden-results>' +
-    entries.map((e) => '<li data-garden-text="' + h([e.title, e.summary, e.type, ...e.topics, e.publicBody].join(" ")) +
-      '">' + entryLink(e) + (e.summary ? " · " + h(e.summary) : "") + "</li>").join("") + "</ul></div></div>";
+export function rdSearchResults(entries, posts) {
+  const row = (entry, terms) => '<li data-garden-text="' + h([entry.title, entry.summary, ...terms].join(" ")) +
+    '">' + entryLink(entry) + (entry.summary ? " · " + h(entry.summary) : "") + "</li>";
+  return '<ul id="search-results" data-garden-results hidden>' +
+    entries.map((entry) => row(entry, [entry.type, ...entry.topics, entry.publicBody])).join("") +
+    posts.map((post) => row(post, [post.searchText])).join("") + "</ul>";
 }
 
 export function gardenFeed(entries, site) {
@@ -494,7 +493,7 @@ export function gardenFeed(entries, site) {
   const updated = entries.map((e) => e.revised).sort().at(-1) ?? "1970-01-01";
   return '<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom"><id>' + base +
     '</id><title>Virtual Garden</title><author><name>Emiliano Panday Manalo IV</name></author><updated>' + stamp(updated) +
-    '</updated><link href="' + base + '"/><link rel="self" href="' + base + 'feed.xml"/>' +
+    '</updated><link href="' + site + '/rd/#garden"/><link rel="self" href="' + base + 'feed.xml"/>' +
     entries.map((e) => '<entry><id>' + site + e.path + '</id><title>' + h(e.title) + '</title><link href="' + site + e.path +
       '"/><updated>' + stamp(e.revised) + '</updated><published>' + stamp(e.created) + '</published><summary>' +
       h(e.summary || e.type) + '</summary></entry>').join("") + '</feed>\n';

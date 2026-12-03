@@ -2152,7 +2152,21 @@ html:not(.js) .model {
   padding-block-start: var(--space-4);
 }
 
+#search [hidden], #garden [data-rd-browse][hidden], #entries[hidden] {
+  display: none;
+}
+
+#search label {
+  display: block;
+  font-weight: 600;
+}
+
+#search-help, #search [role="status"] {
+  font-size: var(--text-small);
+}
+
 .garden input[type="search"] {
+  width: min(100%, 34rem);
   max-width: 100%;
   padding: var(--space-2);
   border: 1px solid currentColor;

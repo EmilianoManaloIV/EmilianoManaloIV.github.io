@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-03 (round 51) · Search and browse directly on R&D (task 0031, ADR 0023)
+
+**Asked.** “The virtual garden should be a part of R&D, not a way to navigate to its own page.”
+
+**Changed.** R&D now contains the Garden indexes and a labeled search covering published Garden entries and earlier articles. Results update locally with a count, and clearing the query restores browsing. The previous directory and search pages redirect to the corresponding sections.
+
+**Changed after the review.** Search includes the visible Opinion tag. Older authored links to directory sections reach the matching inline section when available.
+
+**Checked.** Offline ran 390 tests (387 passed, two skips, one todo), fixture ran 415 (414 passed, one todo), and live ran 415 (412 passed, two skips, one todo). The two former full pages now receive redirect checks. Gzipped JavaScript totaled 20,928 bytes and the largest page measured 144 KB. Chrome verified searching both collections, no matches, Escape, focus and layout at five widths in both themes and motion preferences. Static article links were checked with JavaScript disabled.
+
 ## 2026-12-03 (round 50) · Make R&D the Garden (task 0030, ADRs 0005 and 0023)
 
 **Asked.** “Make the R&D category my new ‘garden’.”

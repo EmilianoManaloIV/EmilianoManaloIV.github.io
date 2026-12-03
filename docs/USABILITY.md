@@ -65,3 +65,5 @@ R&D and project authors can enter optional listing text in a named field. The Pr
 The Garden form applies its website publication label on submission, so authors can publish without a separate labeling step (task 0029).
 
 R&D offers one entrance to Garden writing and reading. The landing page lists recently revised entries, links to browsing and search, and retains earlier articles (task 0030).
+
+Readers can search and browse both collections on R&D. Keyboard focus stays in the field as results update; clearing it restores the usual reading lists (task 0031).
