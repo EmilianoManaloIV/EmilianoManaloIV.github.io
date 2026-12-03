@@ -1,9 +1,9 @@
 // Public Garden model and Markdown rendering (task 0026, ADR 0023).
-import { escapeHtml as h, OWNER } from "./render.mjs";
+import { escapeHtml as h, isRdGarden, OWNER } from "./render.mjs";
 
 export const GARDEN_CATEGORY = "Garden";
 export const PUBLISH_GARDEN = "garden: publish";
-export const isGarden = (d) => d?.category?.name === GARDEN_CATEGORY && d?.author?.login === OWNER;
+export const isGarden = (d) => isRdGarden(d) || (d?.category?.name === GARDEN_CATEGORY && d?.author?.login === OWNER);
 export const hasGardenLabel = (d) => d.labels?.nodes?.some(({ name }) => name === PUBLISH_GARDEN);
 export const gardenPath = (slug) => "/garden/" + slug + "/";
 const key = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -450,6 +450,11 @@ export function gardenArticle(entry, all, companion, article, notes = entry.note
     (companion ? " · " + link(discussionUrl(companion.number), "Discuss this entry") : "") + "</p></div></article>";
 }
 
+export function recentGardenLinks(entries) {
+  const latest = [...entries].sort((a, b) => b.revised.localeCompare(a.revised) || a.id.localeCompare(b.id));
+  return list(latest.slice(0, 10).map((e) => entryLink(e) + " · " + e.revised));
+}
+
 export function gardenIndex(entries) {
   const groups = (values) => {
     const groups = new Map();
@@ -461,14 +466,13 @@ export function gardenIndex(entries) {
       "<h3>" + h(name) + "</h3>" + list(items.map(entryLink))).join("");
   };
   const indexSection = (id, name, items) => items ? '<section id="' + id + '"><h2>' + name + "</h2>" + items + "</section>" : "";
-  const latest = [...entries].sort((a, b) => b.revised.localeCompare(a.revised) || a.id.localeCompare(b.id));
   return '<div class="section garden"><div class="container prose"><h1>Virtual Garden</h1>' +
     "<p>Notes, research, and experiments open to revision.</p>" +
     (entries.length ? '<p>' + link("/garden/search/", "Search entries") + " · " + link("/garden/feed.xml", "Atom feed") + "</p>" : "<p>No entries have been published yet. " + link("/garden/feed.xml", "Atom feed") + "</p>") +
     indexSection("start", "Start here", list(entries.filter((e) => e.startingPoint).map(entryLink))) +
     indexSection("topics", "Topics", groups((e) => e.topics)) +
     indexSection("types", "Entry types", groups((e) => [e.type])) +
-    indexSection("recent", "Recently revised", list(latest.slice(0, 10).map((e) => entryLink(e) + " · " + e.revised))) +
+    indexSection("recent", "Recently revised", recentGardenLinks(entries)) +
     indexSection("questions", "Open questions", list(entries.filter((e) => e.type === "Open question").map(entryLink))) +
     indexSection("trails", "Research trails", groups((e) => e.trails)) +
     indexSection("library", "Reading library", list(entries.filter((e) => ["Bibliography", "Book annotation", "Literature review"].includes(e.type)).map(entryLink))) +

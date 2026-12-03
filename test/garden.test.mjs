@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { collectEntries, companionMatches, parseEntry, renderGarden } from "../tools/garden.mjs";
+import { socialKind } from "../tools/social.mjs";
 
 const root = join(import.meta.dirname, "..");
 const fixturePath = join(import.meta.dirname, "fixtures", "garden-discussions.json");
@@ -59,6 +60,81 @@ function assertNoPrivateOutput(build, markers) {
   }
   assert.doesNotMatch(JSON.stringify(build.manifest), markers, "social manifest");
 }
+
+test("R&D publication, discovery and sharing use the Discussion creation date across withdrawal (task 0030)", (t) => {
+  const cutoff = "2026-12-03T00:00:00Z";
+  const publish = "garden: publish";
+  function rd(number, createdAt, labels, body = "### Writing\n\nField observation.") {
+    return { ...canopy, number, title: "Field journal " + number, createdAt, updatedAt: "2026-12-06T12:00:00Z",
+      category: { name: "R&D" }, body, bodyHTML: "<h3>Writing</h3><p>Field observation.</p>",
+      url: "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/" + number,
+      labels: { nodes: labels.map((name) => ({ name })) } };
+  }
+  const legacy = rd(311, "2026-12-02T23:59:59Z", [publish]);
+  const atCutoff = rd(312, cutoff, [publish, "share: social"]);
+  const latest = rd(313, "2026-12-05T10:00:00Z", [publish]);
+  const discord = rd(314, "2026-12-04T10:00:00Z", [publish, "share: discord"]);
+  const malformed = rd(315, cutoff, [publish, "share: social"], "Ordinary discussion.");
+  const snapshot = (source) => build((cleanup) => t.after(cleanup), ["--fixture", "journal.json"], {
+    "journal.json": JSON.stringify({ categories: ["Garden", "R&D", "Projects", "Guestbook"],
+      discussions: [legacy, source, latest, discord, malformed, rain] }),
+  });
+  assert.equal(socialKind(legacy), "rd");
+  assert.equal(socialKind(malformed), "garden");
+  const published = snapshot(atCutoff);
+  const landing = published.read("rd/index.html").split("<main")[1].split("</main>")[0];
+  assert.ok(landing.includes('href="/garden/"'));
+  assert.ok(landing.includes('href="/rd/311-field-journal-311/"'));
+  assert.match(published.read("rd/311-field-journal-311/index.html"), /<p>Field observation\.<\/p>/);
+  assert.ok(!published.paths.includes("garden/discussion-311"));
+  const latestLinks = [...landing.matchAll(/href="\/garden\/discussion-(31[234])\/"/g)].map(([, n]) => n);
+  assert.deepEqual(latestLinks, ["313", "314", "312"]);
+  for (const number of [312, 313, 314]) {
+    const path = "/garden/discussion-" + number + "/";
+    assert.ok(published.read(path + "index.html").includes('<link rel="canonical" href="' + site + path + '">'));
+    assert.equal(parseEntry(published.read(path + "entry.md")).body, "Field observation.");
+    for (const file of ["garden/index.html", "garden/search/index.html", "garden/feed.xml", "sitemap.xml"]) {
+      assert.ok(published.read(file).includes(path), path + " missing from " + file);
+    }
+  }
+  assert.ok(published.paths.includes("garden/rain-log/index.html"));
+  assert.ok(!published.paths.some((path) => /^rd\/31[2-5](?:-|\/|$)/.test(path)));
+  assertNoPrivateOutput(published, /discussion-315|Field journal 315/);
+  assert.deepEqual(published.manifest.map((p) => [p.number, p.kind, p.url, p.discord, p.buffer !== false])
+    .sort(([a], [b]) => a - b), [
+    [312, "garden", site + "/garden/discussion-312/", true, true],
+    [314, "garden", site + "/garden/discussion-314/", true, false],
+  ]);
+  const withdrawn = rd(312, cutoff, ["share: social"]);
+  assert.equal(socialKind(withdrawn), "garden");
+  const after = snapshot(withdrawn);
+  assert.ok(!after.paths.some((path) => /^(?:rd\/312(?:-|\/|$)|garden\/discussion-312(?:\/|$))/.test(path)));
+  assertNoPrivateOutput(after, /Field journal 312|\/garden\/discussion-312\/|\/rd\/312[-/]/);
+  assert.deepEqual(after.manifest.map((p) => p.number), [314]);
+});
+
+test("R&D rollout keeps legacy form URLs and ignores matching headings inside Garden writing (task 0030)", (t) => {
+  const discussions = [
+    [321, "### Article\n\nRollout article.", "<h3>Article</h3><p>Rollout article.</p>"],
+    [322, "### R&D summary\n\nRollout summary.\n\n### Article\n\nRollout article.",
+      "<h3>R&amp;D summary</h3><p>Rollout summary.</p><h3>Article</h3><p>Rollout article.</p>"],
+    [323, "### Writing\n\nGarden prose.\n\n### Article\n\nMore notes.\n\n### R&D summary\n\nLast note.",
+      "<h3>Writing</h3><p>Garden prose.</p><h3>Article</h3><p>More notes.</p><h3>R&amp;D summary</h3><p>Last note.</p>"],
+  ].map(([number, body, bodyHTML]) => ({ ...canopy, number, title: "Rollout " + number,
+    createdAt: "2026-12-03T01:00:00Z", updatedAt: "2026-12-03T02:00:00Z", category: { name: "R&D" },
+    labels: { nodes: [{ name: "garden: publish" }, { name: "share: social" }] }, body, bodyHTML,
+    url: "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/" + number }));
+  const built = build((cleanup) => t.after(cleanup), ["--fixture", "rollout.json"], {
+    "rollout.json": JSON.stringify({ categories: ["R&D", "Garden", "Projects", "Guestbook"], discussions }),
+  });
+  const paths = ["/rd/321-rollout-321/", "/rd/322-rollout-322/", "/garden/discussion-323/"];
+  for (const path of paths) {
+    assert.ok(built.read(path + "index.html").includes('<link rel="canonical" href="' + site + path + '">'));
+  }
+  assert.ok(!built.paths.some((path) => /^(?:garden\/discussion-32[12]|rd\/323)(?:-|\/|$)/.test(path)));
+  assert.match(built.read("garden/discussion-323/entry.md"), /### Article\s+More notes\.\s+### R&D summary\s+Last note\./);
+  assert.deepEqual(built.manifest.map((post) => post.url).sort(), paths.map((path) => site + path).sort());
+});
 
 test("Garden authors get a stable path and a matching published companion (task 0026)", () => {
   const parsed = parseEntry(canopy.body.replaceAll("\n", "\r\n"), canopy);

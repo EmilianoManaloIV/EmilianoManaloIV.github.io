@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-03 (round 50) · Make R&D the Garden (task 0030, ADRs 0005 and 0023)
+
+**Asked.** “Make the R&D category my new ‘garden’.”
+
+**Changed.** The R&D Discussion form publishes Garden entries. Visitors use one R&D navigation tab to reach recent entries, browse or search the full Garden, and read earlier articles. Garden URLs, the feed, downloads, and legacy article links are preserved.
+
+**Changed after the review.** Submissions from the older article form keep their article URLs across rollout. The manual explains how recorded revision dates determine list order.
+
+**Checked.** Fixtures cover publication, withdrawal, source classification and deduplicated Discord and Buffer delivery. Offline ran 398 tests (395 passed, two skips, one todo), fixture ran 423 (422 passed, one todo), and live ran 423 (420 passed, two skips, one todo). Gzipped JavaScript totaled 20,701 bytes and the largest page was 143 KB. All three live article main sections matched the prior build. Chrome checked navigation, Garden links and layout width using fixture entries at 320, 375, 800, 1280 and 1600 pixels in light and dark with both motion preferences. External deliveries were simulated.
+
 ## 2026-12-02 (round 49) · Publish Garden entries on form submission (task 0029, ADR 0023)
 
 **Asked.** “Make it so that Garden published automatically too.”

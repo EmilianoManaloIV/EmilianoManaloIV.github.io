@@ -58,4 +58,6 @@ three are optional: without JavaScript the pages read the same, minus motion.
 
 The Garden category form in `.github/DISCUSSION_TEMPLATE/garden.yml` emits Markdown headings and applies the website publication label automatically at creation (task 0029). The parser maps its answers and GitHub metadata into the same validated content model as front matter (task 0027, ADR 0023).
 
-The R&D and Projects templates in `.github/DISCUSSION_TEMPLATE/` feed `tools/writing-form.mjs`. It separates metadata from GitHub-rendered writing before the build creates pages, cards and announcement candidates (task 0028).
+The Projects template and historical R&D article submissions feed `tools/writing-form.mjs`. It separates metadata from GitHub-rendered writing before the build creates pages, cards and announcement candidates (task 0028).
+
+R&D now uses the Garden form. The creation timestamp and the former article form’s opening field identify older R&D articles, independently of mutable publication and sharing labels. Both branches feed the R&D landing page (task 0030).
