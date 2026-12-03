@@ -459,8 +459,12 @@ Add **share: discord** for an Amodeus announcement in Studio's **#website-update
 
 The workflow matches the live page revision and checks the current GitHub labels before delivering. Each destination records delivery against the permanent Garden ID. Checking the same entry again, editing it or transferring it to a file uses the same delivery identity. An ambiguous delivery is retained for review; inspect it before any manual retry.
 
+### Find an article
+
+On the R&D page, type in **Search R&D** to search published Garden entries and earlier articles. All the words you enter must match. Clear the field or press Escape to return to browsing. With JavaScript disabled, use the topic, type and trail lists and earlier article links directly on R&D.
+
 ### Maintain the Garden
 
-**tools/garden.mjs** owns the content schema, navigation and renderer. Start there when adding a metadata field or a literary component. **tools/build.mjs** owns source loading, media localization and output. **tools/social.mjs** defines the handoff and message text. **tools/publish-social.mjs** checks production eligibility, destination permissions and delivery state. The search page uses **js/gardensearch.js** to filter its prebuilt public index locally. The ordinary index, entry pages, exports and reading lists work without JavaScript.
+**tools/garden.mjs** owns the content schema, navigation and renderer. Start there when adding a metadata field or a literary component. **tools/build.mjs** owns source loading, media localization and output. **tools/social.mjs** defines the handoff and message text. **tools/publish-social.mjs** checks production eligibility, destination permissions and delivery state. The R&D landing page uses **js/gardensearch.js** to filter its prebuilt public index locally. The ordinary index, entry pages, exports and reading lists work without JavaScript.
 
 Run the offline, fixture and live builds and their tests before shipping code. To see the Garden fixture locally, run **node tools/build.mjs --fixture test/fixtures/garden-discussions.json --out _garden-preview**. Serve that output with the usual local preview server. The fixture contains example material only. The live site will show an empty Garden until the first entry is published.

@@ -34,3 +34,7 @@ Use the existing R&D category as the primary authoring entry point and /rd/ as t
 The creation timestamp uses a UTC boundary of December 3, 2026. All three published R&D articles predate that boundary. Publication labels remain removable without changing which renderer owns a Discussion.
 
 An R&D submission using the former article form’s opening field keeps the article renderer even across the rollout. This protects authors who opened the old form before deployment. A Garden form begins with its own fields. Editing the writing inside those fields keeps the Garden identity.
+
+## R&D discovery (task 0031)
+
+Render Garden indexes and combined local search on R&D. The previous directory and search addresses redirect to the corresponding R&D sections. Preserve article, feed and Markdown URLs. Search progressively enhances native links with a labeled input and a result count.

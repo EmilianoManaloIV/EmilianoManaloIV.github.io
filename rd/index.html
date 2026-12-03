@@ -25,6 +25,8 @@
   <link rel="modulepreload" href="/js/models.js">
   <script type="module" src="/js/main.js"></script>
   <script type="module" src="/js/ui.js"></script>
+  <script type="module" src="/js/gardensearch.js"></script>
+  <link rel="alternate" type="application/atom+xml" title="Virtual Garden" href="/garden/feed.xml">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -72,12 +74,23 @@
       </div>
     </section>
 
-    <section id="garden" class="section" data-label="01 — Virtual Garden">
+    <section id="garden" class="section garden" data-label="01 — Virtual Garden">
       <div class="container">
         <h2 class="section-title"><span class="section-index" aria-hidden="true">01 /</span> Virtual Garden</h2>
         <div class="prose">
-          <!-- RECENT GARDEN -->
-          <p><a href="/garden/">Browse the Garden</a> · <a href="/garden/search/">Search entries</a></p>
+          <div id="search">
+            <div role="search" aria-label="R&amp;D" data-garden-controls hidden>
+              <label for="garden-query">Search R&amp;D</label>
+              <input id="garden-query" type="search" aria-describedby="search-help" aria-controls="search-results">
+              <p id="search-help">Search Garden entries and earlier articles by title, topic, or words in the text.</p>
+              <p role="status" data-garden-count></p>
+            </div>
+            <!-- RD SEARCH RESULTS -->
+          </div>
+          <div data-rd-browse>
+            <!-- GARDEN INDEX -->
+            <p><a href="/garden/feed.xml">Atom feed</a></p>
+          </div>
         </div>
       </div>
     </section>

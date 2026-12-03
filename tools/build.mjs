@@ -325,11 +325,10 @@ async function buildGarden(template, discussions, fixtureMedia, previews, candid
     .replace(/<title>.*?<\/title>/, "<title>{{title}} | Virtual Garden | Emiliano Panday Manalo IV</title>")
     .replace(/<main id="main">[\s\S]*?<\/main>/, '<main id="main">{{main}}</main>')
     .replace("</head>", '<link rel="alternate" type="application/atom+xml" title="Virtual Garden" href="/garden/feed.xml">\n</head>');
-  const page = (title, description, path, main, search = false) => r.fill(search
-    ? shell.replace("</head>", '<script type="module" src="/js/gardensearch.js"></script>\n</head>') : shell,
-  { title: r.escapeHtml(title), description: r.escapeHtml(description), path, main });
-  write(join(out, "garden", "index.html"), page("Virtual Garden", "Notes, research, and experiments open to revision.", "/garden/", garden.gardenIndex(entries)));
-  write(join(out, "garden", "search", "index.html"), page("Search the Garden", "Search published Garden entries.", "/garden/search/", garden.gardenSearch(entries), true));
+  const page = (title, description, path, main) => r.fill(shell,
+    { title: r.escapeHtml(title), description: r.escapeHtml(description), path, main });
+  write(join(out, "garden", "index.html"), r.redirectPage("/rd/#garden", SITE));
+  write(join(out, "garden", "search", "index.html"), r.redirectPage("/rd/#search", SITE));
   write(join(out, "garden", "feed.xml"), garden.gardenFeed(entries, SITE));
   for (const entry of entries) {
     const dir = join(out, entry.path);
@@ -402,7 +401,7 @@ async function build() {
     write(articleFile, addSocialRevision(page, post, plainBody, media, dir, socialPosts));
     // /rd/<number>/ always reaches the current address, so renamed posts keep old links working.
     write(join(out, "rd", String(d.number), "index.html"), r.redirectPage(path, SITE));
-    posts.push(post);
+    posts.push({ ...post, searchText: [r.isOpinion(d) ? "Opinion" : "", r.plainText(plainBody)].join(" ").trim() });
   }
   if (!offline && discussions.length && !posts.length && !discussions.some(r.isRdGarden)) warn("found discussions but no R&D entries; check the category name and author");
 
@@ -473,7 +472,10 @@ async function build() {
   const indexFile = join(out, "rd", "index.html");
   const gardenEntries = await buildGarden(template, discussions, fixtureMedia, articlePreviews, socialPosts);
   const rdIndex = r.insertAt(readFileSync(indexFile, "utf8"), "<!-- POSTS -->", posts.map(r.postCard).join("\n          "));
-  write(indexFile, r.insertAt(rdIndex, "<!-- RECENT GARDEN -->", garden.recentGardenLinks(gardenEntries)));
+  const directory = garden.gardenIndex(gardenEntries);
+  const sections = new Set([...directory.matchAll(/<section id="([^"]+)"/g)].map((match) => match[1]));
+  const browse = r.insertAt(rdIndex, "<!-- GARDEN INDEX -->", directory);
+  write(indexFile, r.insertAt(browse, "<!-- RD SEARCH RESULTS -->", garden.rdSearchResults(gardenEntries, posts)));
 
   const guestbook = r.findGuestbook(discussions);
   if (!offline && !guestbook) warn('no Guestbook discussion by the owner; the "Sign" link points at the category');
@@ -494,7 +496,11 @@ async function build() {
   // Every page, generated ones included, gets the site text and links (ADR 0010).
   for (const file of readdirSync(out, { recursive: true }).filter((f) => String(f).endsWith(".html"))) {
     const path = join(out, String(file));
-    writeFileSync(path, r.applySiteText(readFileSync(path, "utf8"), siteText));
+    const html = r.applySiteText(readFileSync(path, "utf8"), siteText);
+    // Normalize published links, including older articles, comments and references.
+    const inlineLinks = html.replace(/(<a\b[^<>]*?\shref=")(?:https:\/\/emilianomanaloiv\.github\.io)?\/garden\/(search\/?)?(?:index\.html)?(?:\?[^"#]*)?(?:#([^"]*))?"/g,
+      (_, start, search, fragment) => start + "/rd/#" + (search ? "search" : sections.has(fragment) ? fragment : "garden") + '"');
+    writeFileSync(path, inlineLinks);
   }
   // Preview and home-screen tags, only for images that exist (ADR 0011).
   const extras = {

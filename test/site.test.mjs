@@ -195,11 +195,13 @@ for (const page of pages) {
   });
 }
 
-test("redirect pages point at an existing post, need no JavaScript, and stay out of search", () => {
+test("redirect pages point at an existing page or section, need no JavaScript, and stay out of search (task 0031)", () => {
   for (const page of redirects) {
     const text = read(page);
     const to = text.match(/content="0; url=([^"]+)"/)[1];
-    assert.ok(existsSync(join(site, to.slice(1), "index.html")), `${page} redirects to missing ${to}`);
+    const { file, hash } = target(page, to);
+    assert.ok(pages.includes(file), `${page} redirects to missing page ${to}`);
+    if (hash) assert.ok(attrs(html(file), "id").includes(hash), `${page} redirects to missing section ${to}`);
     assert.match(text, /noindex/);
     assert.doesNotMatch(text, /<script/);
   }
@@ -1440,7 +1442,7 @@ test("R&D posts labelled opinion show the Opinion tag, on the post and in the li
     const tag = html(page).includes('<span class="tag-opinion">Opinion</span>');
     const path = `/${page.split(sep).join("/").replace(/index\.html$/, "")}`;
     // Each card on its own, so one card's tag can't be credited to its neighbour.
-    const card = list.split('<li class="post-card">').find((chunk) => chunk.includes(`href="${path}"`)) ?? "";
+    const card = (list.match(/<li class="post-card">[\s\S]*?<\/li>/g) ?? []).find((chunk) => chunk.includes(`href="${path}"`)) ?? "";
     assert.ok(card, `${page}: no card in the R&D list`);
     const cardTag = /<p class="eyebrow">[^<]*<time[^>]*>[^<]*<\/time>[^<]*<span class="tag-opinion">Opinion<\/span><\/p>/.test(card);
     assert.equal(cardTag, tag, `${page}: the list card and the post agree`);

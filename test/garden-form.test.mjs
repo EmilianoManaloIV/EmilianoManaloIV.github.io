@@ -117,7 +117,7 @@ test("Published forms render linked writing, export portable Markdown and share 
   ]);
   for (const n of [303, 304]) {
     assert.equal(existsSync(join(temp, "_site/garden/discussion-" + n)), false);
-    for (const page of ["garden/index.html", "garden/search/index.html", "garden/feed.xml", "sitemap.xml"]) {
+    for (const page of ["rd/index.html", "garden/feed.xml", "sitemap.xml"]) {
       assert.doesNotMatch(read(page), new RegExp("discussion-" + n + "|Form entry " + n));
     }
   }
