@@ -239,11 +239,11 @@ test("the nav links whole pages only, and each page marks its own (ADR 0015)", (
   const nav = html("index.html").match(/<ul class="nav-list">([\s\S]*?)<\/ul>/)[1];
   const hrefs = [...nav.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]);
   // (task 0002: Projects joined the nav as 02, between About and R&D)
-  assert.deepEqual(hrefs, ["/", "/about/", "/projects/", "/rd/", "/guestbook/", "/garden/"], "Home, About, Projects, R&D, Guestbook, Garden, with no #section links");
+  assert.deepEqual(hrefs, ["/", "/about/", "/projects/", "/rd/", "/guestbook/"], "Home, About, Projects, R&D, Guestbook, with no #section links");
   const numbers = [...nav.matchAll(/<span class="nav-index" aria-hidden="true">(\d{2})<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(numbers, ["00", "01", "02", "03", "04", "05"], "numbered in order, with no gaps");
+  assert.deepEqual(numbers, ["00", "01", "02", "03", "04"], "numbered in order, with no gaps");
   const names = [...nav.matchAll(/<\/span> ([^<]+)<\/a>/g)].map((m) => m[1]);
-  assert.deepEqual(names, ["Home", "About", "Projects", "R&amp;D", "Guestbook", "Garden"]);
+  assert.deepEqual(names, ["Home", "About", "Projects", "R&amp;D", "Guestbook"]);
   const marks = (file) => html(file).match(/<a href="([^"]+)" aria-current="page">/g) ?? [];
   assert.deepEqual(marks("index.html"), ['<a href="/" aria-current="page">']);
   assert.deepEqual(marks("about/index.html"), ['<a href="/about/" aria-current="page">']);
@@ -254,7 +254,7 @@ test("the nav links whole pages only, and each page marks its own (ADR 0015)", (
     assert.deepEqual(marks(page), ['<a href="/projects/" aria-current="page">'], page);
   }
   for (const page of pages.filter((p) => p.startsWith("garden/"))) {
-    assert.deepEqual(marks(page), ['<a href="/garden/" aria-current="page">'], page);
+    assert.deepEqual(marks(page), ['<a href="/rd/" aria-current="page">'], page);
   }
   // The 404 and the QR card belong to no section, so neither marks one.
   for (const page of ["404.html", "card/index.html"]) {

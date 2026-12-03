@@ -9,10 +9,7 @@ it so. These were back-filled from `CLAUDE.md` and ADRs 0001 to 0017 when the pr
 - **R-01** A visitor who scans the conference QR code on a phone lands on the home page and sees who the
   owner is, the banner, the About card, the projects, the values and the contact details, without
   waiting on anything but the page itself (ADR 0001, 0003, 0011).
-- **R-02** The owner publishes an R&D post by starting a discussion in the **R&D** category from the web or
-  the GitHub app; within about a minute it appears at `/rd/<number>-<title>/` with its comments, newest
-  first on the R&D page. Editing updates it, renaming keeps old links working, deleting removes it
-  (ADR 0005).
+- **R-02** R&D is the reader entrance and authoring category for the Garden (R-18). Earlier R&D articles keep their existing pages, redirects, comments and editing behavior (ADRs 0005 and 0023).
 - **R-03** The owner adds a project the same way, in **Projects**: a card on the Projects page (and on the home
   page while it is one of the two newest), a page at `/projects/<number>-<title>/`, an optional link
   button, and skills from `skill:` labels listed with counts on the About page (ADR 0006, 0019).

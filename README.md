@@ -49,9 +49,9 @@ Studio Discord has an optional join icon, a Discord-only `share: discord` label,
 
 ## What I built
 
-R&D and Projects authors can use GitHub forms with optional listing text and a project URL. Existing freeform Discussions still publish.
+R&D opens the Virtual Garden. Project authors can add listing text and a project URL through the Projects form.
 
-R&D and Projects write-ups preserve code formatting, checklist states, tables,
+Legacy R&D and Projects write-ups preserve code formatting, checklist states, tables,
 alerts, heading links, and footnotes from GitHub Discussions.
 
 - **A small 3D wireframe engine on `<canvas>`** ([`js/geometry.js`](js/geometry.js)): meshes, rotation, and perspective projection in plain JavaScript, unit-tested.
@@ -114,7 +114,7 @@ You need Node (24, as CI uses). Python is used only to serve the preview.
 ```bash
 node tools/build.mjs --offline                                # build _site/ without posts
 node tools/build.mjs --fixture test/fixtures/discussions.json # build with sample posts and comments
-node --test                                                   # 419 tests on the sample build, including one todo
+node --test                                                   # 423 tests on the sample build, including one todo
 py -m http.server 8000 --directory _site                      # preview at http://localhost:8000
 ```
 
@@ -158,4 +158,4 @@ The working rules (stack, commands, tests, conventions, and the workflow) are in
 
 ## Virtual Garden
 
-The Garden uses the same static build and typographic system as the rest of the site. Submitting the GitHub Garden form publishes the owner’s entry on the next successful build. The form includes type and stage dropdowns, topics and citations. The Garden builds related notes from owner-authored Markdown and GitHub Discussions, with local search, downloadable Markdown, Atom and optional announcements through Buffer and Amodeus. See the [authoring and maintenance guide](docs/MANUAL.md#virtual-garden).
+The Garden uses the same static build and typographic system as the rest of the site. Submitting the GitHub R&D form publishes the owner’s entry on the next successful build. The form includes type and stage dropdowns, topics and citations. The Garden builds related notes from owner-authored Markdown and GitHub Discussions, with local search, downloadable Markdown, Atom and optional announcements through Buffer and Amodeus. See the [authoring and maintenance guide](docs/MANUAL.md#virtual-garden).

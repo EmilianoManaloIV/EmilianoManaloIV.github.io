@@ -33,7 +33,11 @@ export const postPath = (discussion) => `/rd/${discussion.number}-${slugify(disc
 
 // Only the owner's discussions in the R&D category are posts. Two independent checks,
 // so a stranger's discussion can never become a page on the site.
-export const isPost = (d) => d?.category?.name === POSTS_CATEGORY && d?.author?.login === OWNER;
+// Historical articles and submissions already opened in the former GitHub
+// article form keep their renderer. Removing a label cannot change it (task 0030).
+export const isRdGarden = (d) => d?.category?.name === POSTS_CATEGORY && d?.author?.login === OWNER &&
+  Date.parse(d.createdAt) >= Date.UTC(2026, 11, 3) && !/^\s*### (?:R&D summary|Article)[ \t]*\r?(?:\n|$)/.test(d.body ?? "");
+export const isPost = (d) => d?.category?.name === POSTS_CATEGORY && d?.author?.login === OWNER && !isRdGarden(d);
 
 // The guestbook is the owner's oldest discussion in the Guestbook category.
 export function findGuestbook(discussions) {

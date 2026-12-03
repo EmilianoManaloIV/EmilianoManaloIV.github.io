@@ -323,8 +323,6 @@ async function buildGarden(template, discussions, fixtureMedia, previews, candid
   const entries = garden.renderGarden(garden.collectEntries(files, discussions, warn), warn);
   const shell = template
     .replace(/<title>.*?<\/title>/, "<title>{{title}} | Virtual Garden | Emiliano Panday Manalo IV</title>")
-    .replace('href="/rd/" aria-current="page"', 'href="/rd/"')
-    .replace('href="/garden/"', 'href="/garden/" aria-current="page"')
     .replace(/<main id="main">[\s\S]*?<\/main>/, '<main id="main">{{main}}</main>')
     .replace("</head>", '<link rel="alternate" type="application/atom+xml" title="Virtual Garden" href="/garden/feed.xml">\n</head>');
   const page = (title, description, path, main, search = false) => r.fill(search
@@ -406,7 +404,7 @@ async function build() {
     write(join(out, "rd", String(d.number), "index.html"), r.redirectPage(path, SITE));
     posts.push(post);
   }
-  if (!offline && discussions.length && !posts.length) warn("found discussions but no R&D posts; check the category name and author");
+  if (!offline && discussions.length && !posts.length && !discussions.some(r.isRdGarden)) warn("found discussions but no R&D entries; check the category name and author");
 
   // Projects (ADR 0006): rendered like posts, then listed on the home page, with
   // their "skill:" labels collected into the About page's skills.
@@ -473,7 +471,9 @@ async function build() {
 
   posts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const indexFile = join(out, "rd", "index.html");
-  write(indexFile, r.insertAt(readFileSync(indexFile, "utf8"), "<!-- POSTS -->", posts.map(r.postCard).join("\n          ")));
+  const gardenEntries = await buildGarden(template, discussions, fixtureMedia, articlePreviews, socialPosts);
+  const rdIndex = r.insertAt(readFileSync(indexFile, "utf8"), "<!-- POSTS -->", posts.map(r.postCard).join("\n          "));
+  write(indexFile, r.insertAt(rdIndex, "<!-- RECENT GARDEN -->", garden.recentGardenLinks(gardenEntries)));
 
   const guestbook = r.findGuestbook(discussions);
   if (!offline && !guestbook) warn('no Guestbook discussion by the owner; the "Sign" link points at the category');
@@ -490,7 +490,6 @@ async function build() {
   });
   write(guestbookFile, r.insertAt(page, "<!-- ENTRIES -->", localize(entries, guestbookMedia)));
 
-  const gardenEntries = await buildGarden(template, discussions, fixtureMedia, articlePreviews, socialPosts);
 
   // Every page, generated ones included, gets the site text and links (ADR 0010).
   for (const file of readdirSync(out, { recursive: true }).filter((f) => String(f).endsWith(".html"))) {

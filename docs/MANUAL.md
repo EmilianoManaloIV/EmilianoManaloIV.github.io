@@ -90,18 +90,16 @@ Your About & CV page has a **Download CV (PDF)** link to [`assets/cv/emiliano-ma
 
 ## Publish an R&D post
 
-1. Open **Discussions** and click **New discussion**.
-2. Pick the **R&D** category.
-3. Enter a title and write in **Article**. Optionally fill **R&D summary** with plain text for the listing and link preview. Markdown works: headings, lists, code blocks, links, and images or [video clips](#add-a-video-clip) you drag in.
-4. Click **Start discussion**.
+1. Open **GitHub Discussions → New discussion → R&D**.
+2. Enter a title and your Markdown in **Writing**. Choose a type and growth stage or keep **Research note** and **Seed**. Add topics and sources as needed.
+3. Click **Start discussion**. The form applies **garden: publish**. After the next successful build, the entry appears in the Garden, and the R&D page lists up to ten entries by their recorded revision date. For form entries this defaults to their creation date.
+4. For citations, withdrawal, downloads and optional announcements, see [Virtual Garden](#virtual-garden).
 
-The post appears on the [R&D page](https://emilianomanaloiv.github.io/rd/), newest first, and gets its own page at `/rd/<number>-<title>/`. Visitors can comment on it with a GitHub account, and their comments show under the post.
-
-When the summary is blank, the first paragraph containing text becomes the summary on the R&D page and in link previews. Images and clips are copied onto the site.
+Earlier R&D articles keep their original pages, comments and article formatting. Visitors can reach them under **Earlier articles** on the R&D page.
 
 ### Format a write-up
 
-In **R&D** and **Projects**, use fenced code with a language name for syntax
+In legacy R&D articles and **Projects**, use fenced code with a language name for syntax
 colors, `- [x]` and `- [ ]` for Done and Planned lists, and GitHub alerts for
 labeled callouts. Tables and long code scroll within their own boxes on narrow
 screens. Link to headings with their GitHub fragment and use Markdown footnotes
@@ -110,11 +108,11 @@ alt text and describe the main takeaway in the write-up.
 
 ### Mark a post as opinion
 
-For posts that argue a view, rants included, open the discussion and pick the **`opinion`** label in the right sidebar. The post and its R&D card show a small **Opinion** tag within a minute. Remove the label to take the tag off.
+For legacy R&D posts that argue a view, rants included, open the discussion and pick the **`opinion`** label in the right sidebar. The post and its R&D card show a small **Opinion** tag within a minute. Remove the label to take the tag off.
 
 ## Announce an R&D post on social media
 
-The `share: social` label opts one of your R&D articles or Projects write-ups into announcements
+The `share: social` label opts one of your legacy R&D articles or Projects write-ups into announcements
 on LinkedIn, X, Instagram, and Studio Discord when those destinations are enabled.
 LinkedIn and X link to the published write-up. A project's
 `Link:` line supplies the demo or repository button on its page.
@@ -413,7 +411,7 @@ The hourly rebuild pauses after 60 days without any activity in the repository. 
 
 ## Virtual Garden
 
-Open **Discussions → New discussion → Garden** on GitHub. Enter a title, leave **Research note** and **Seed** selected or choose another type and stage, and write in the **Writing** box. Add optional comma-separated **Topics**. Under **Sources**, enter one formatted citation, HTTPS URL or DOI per line. For a citation with a return link, give the source a key, for example **[survey] 10.1145/1234567**, and write **[@survey]** at the relevant passage. Use your actual source details.
+Open **Discussions → New discussion → R&D** on GitHub. Enter a title, leave **Research note** and **Seed** selected or choose another type and stage, and write in the **Writing** box. Add optional comma-separated **Topics**. Under **Sources**, enter one formatted citation, HTTPS URL or DOI per line. For a citation with a return link, give the source a key, for example **[survey] 10.1145/1234567**, and write **[@survey]** at the relevant passage. Use your actual source details.
 
 GitHub supplies the title, Discussion number and creation date. The number gives the entry a permanent address such as **/garden/discussion-123/**. Click **Start discussion** when ready to publish. The Garden form applies **garden: publish** automatically, and the next successful site build publishes your entry. Remove that label to withdraw the website entry. For older entries or Discussions created outside the form, add the label manually to publish. Discussions remain public on GitHub regardless of the label. External sharing requires a separate sharing label. To revise the entry, edit the Markdown answers under their original headings and keep **Writing** last.
 
@@ -453,7 +451,7 @@ Optional fields include **ai** for your AI disclosure, **related** objects such 
 
 Supported Markdown includes paragraphs, headings, simple ordered and unordered lists, block quotes, fenced code, inline code, emphasis, strikeout, links, GitHub-hosted image attachments with alt text, and footnotes with return links. Editorial blocks take the form **::: Name** followed by paragraphs and a closing **:::**. The names are Epigraph, Marginalia, Sidenote, Endnote, Postscript, Addendum, Corrigendum, Afterword, Scholarly commentary, Glossary, Definition, Axiom, Hypothesis, Thought experiment, Counterargument, Open question, Author reflection, Retraction, Related readings, Epistemic disclosure and AI-assistance disclosure. Use a GitHub attachment for an authored diagram. Code examples are displayed as text, with basic highlighting for JavaScript fences. Use **demo: cube-projection** to include the built-in keyboard-operable example. Its static explanation is available without JavaScript. Add a new demo only as reviewed first-party code with a static explanation.
 
-Edit an entry in its original source to update it. Remove the file or remove **garden: publish** from the source Discussion to withdraw it after the next successful deployment. To move an entry to Markdown, preserve its ID and slug, set the file's optional **discussion** to the original Discussion number if you want discussion or sharing, then remove **garden: publish**. The companion must remain an owner-authored Garden Discussion with matching ID and slug in its public metadata. Announcements already delivered remain visible on their respective channels until moderated there.
+Edit an entry in its original source to update it. Remove the file or remove **garden: publish** from the source Discussion to withdraw it after the next successful deployment. To move an entry to Markdown, preserve its ID and slug, set the file's optional **discussion** to the original Discussion number if you want discussion or sharing, then remove **garden: publish**. The companion must remain an owner-authored R&D Garden entry or compatible Garden-category Discussion with matching ID and slug in its public metadata. Announcements already delivered remain visible on their respective channels until moderated there.
 
 ### Share a Garden entry
 

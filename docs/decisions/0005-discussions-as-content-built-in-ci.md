@@ -81,3 +81,7 @@ reflow. The design uses the existing HTML build and the visitor allowlist.
 ## Category form amendment (task 0028)
 
 The native R&D form supplies an optional plain-text summary and a required Markdown Article. The build uses GitHub-rendered article HTML for the site and announcements. Freeform posts keep their original behavior. [GitHub discussion forms](https://docs.github.com/en/discussions/managing-discussions-for-your-community/syntax-for-discussion-category-forms).
+
+## R&D Garden transition (task 0030)
+
+R&D Discussions created from December 3, 2026 UTC use the Garden publishing rules in ADR 0023. Earlier articles retain the historical pipeline.

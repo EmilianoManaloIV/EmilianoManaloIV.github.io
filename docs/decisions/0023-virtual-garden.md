@@ -26,3 +26,11 @@ Accept GitHub’s category form Markdown alongside existing JSON front matter. T
 ## Garden form publication default (task 0029)
 
 Submitting the Garden form requests website publication. The template applies the existing publication label using [GitHub’s discussion form labels](https://docs.github.com/en/discussions/managing-discussions-for-your-community/syntax-for-discussion-category-forms). Removing the label still withdraws a Discussion-sourced entry. Sharing requires its own opt-in. This uses the existing build and avoids a backfill of older Discussions.
+
+## Accepted amendment — R&D as the Garden (task 0030)
+
+Use the existing R&D category as the primary authoring entry point and /rd/ as the reader entrance. Keep Garden addresses stable and preserve existing R&D articles. Identify Garden-form submissions independently of the publication label so withdrawal and announcement opt-in continue to work.
+
+The creation timestamp uses a UTC boundary of December 3, 2026. All three published R&D articles predate that boundary. Publication labels remain removable without changing which renderer owns a Discussion.
+
+An R&D submission using the former article form’s opening field keeps the article renderer even across the rollout. This protects authors who opened the old form before deployment. A Garden form begins with its own fields. Editing the writing inside those fields keeps the Garden identity.
