@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-04 (round 52) · Retire the former Garden form (task 0032, ADR 0023)
+
+**Asked.** “Can you remove the garden.yml and stale code from the repository?”
+
+**Changed.** Removed the duplicate form and the retired category checks in the build, companion lookup and social classification. The R&D form is the only Garden Discussion form to maintain. Updated the owner guide, fixtures and form tests.
+
+**Changed after the review.** No blocking findings.
+
+**Checked.** Regression coverage rejects a submission from the retired category even if it carries both publication and sharing labels. Offline ran 389 tests (386 passed, two skips, one todo), fixture ran 414 (413 passed, one todo), and live ran 414 (411 passed, two skips, one todo). All 19 live-content HTML pages matched the previous build. Gzipped JavaScript totaled 20,928 bytes and the largest page was 144 KB.
+
 ## 2026-12-03 (round 51) · Search and browse directly on R&D (task 0031, ADR 0023)
 
 **Asked.** “The virtual garden should be a part of R&D, not a way to navigate to its own page.”

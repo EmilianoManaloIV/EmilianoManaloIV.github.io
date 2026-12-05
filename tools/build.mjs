@@ -104,11 +104,11 @@ async function fetchDiscussions() {
     cursor = repo.discussions.pageInfo.hasNextPage ? repo.discussions.pageInfo.endCursor : null;
   } while (cursor);
   const guestbook = r.findGuestbook(all);
-  for (const discussion of all.filter((d) => r.isPost(d) || r.isProject(d) || d === guestbook || garden.isGarden(d))) {
-    if (garden.isGarden(discussion) || (socialManifest && socialKind(discussion))) {
+  for (const discussion of all.filter((d) => r.isPost(d) || r.isProject(d) || d === guestbook || r.isRdGarden(d))) {
+    if (r.isRdGarden(discussion) || (socialManifest && socialKind(discussion))) {
       try {
         let { pageInfo } = discussion.labels;
-        while (pageInfo.hasNextPage && (garden.isGarden(discussion) || !(wantsSocial(discussion) && wantsLinkedInGallery(discussion)))) {
+        while (pageInfo.hasNextPage && (r.isRdGarden(discussion) || !(wantsSocial(discussion) && wantsLinkedInGallery(discussion)))) {
           const { repository } = await graphql(auth, MORE_LABELS, { owner, name, number: discussion.number, after: pageInfo.endCursor });
           if (!repository.discussion) break;
           // Extra pages are queried for the social handoff only. Keep site labels consistent across builds.
@@ -121,7 +121,7 @@ async function fetchDiscussions() {
         warn("could not read all social labels for discussion #" + discussion.number);
       }
     }
-    if (garden.isGarden(discussion)) continue;
+    if (r.isRdGarden(discussion)) continue;
     let { pageInfo } = discussion.comments;
     while (pageInfo.hasNextPage) {
       const thread = (await graphql(auth, MORE_COMMENTS, { owner, name, number: discussion.number, after: pageInfo.endCursor })).repository.discussion;

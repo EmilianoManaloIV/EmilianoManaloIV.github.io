@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { parseEntry } from "../tools/garden.mjs";
 import { publishDiscord } from "../tools/publish-social.mjs";
+import { socialKind } from "../tools/social.mjs";
 
 const root = join(import.meta.dirname, "..");
 const fixture = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures/garden-discussions.json"), "utf8"));
@@ -31,7 +32,7 @@ test("Omitted and unanswered metadata use the Garden defaults and renames keep t
     for (const title of [d.title, "Renamed"]) {
       const entry = parseEntry(body, { ...d, title });
       assert.deepEqual([entry.id, entry.slug, entry.path, entry.title, entry.created],
-        ["discussion-301", "discussion-301", "/garden/discussion-301/", title, "2026-10-01"]);
+        ["discussion-301", "discussion-301", "/garden/discussion-301/", title, "2026-12-03"]);
       assert.deepEqual([entry.type, entry.stage, entry.topics, entry.references, entry.body],
         ["Research note", "Seed", [], [], writing]);
     }
@@ -51,8 +52,8 @@ test("Malformed answers and incomplete forms cannot become entries (task 0027)",
   assert.throws(() => parseEntry(form(fields)), /front matter/i);
 });
 
-test("The Garden form offers every supported dropdown choice and selects the defaults (task 0027)", () => {
-  const yaml = readFileSync(join(root, ".github/DISCUSSION_TEMPLATE/garden.yml"), "utf8");
+test("The R&D form offers every supported dropdown choice and selects the defaults (task 0027)", () => {
+  const yaml = readFileSync(join(root, ".github/DISCUSSION_TEMPLATE/r-d.yml"), "utf8");
   const blocks = yaml.split(/^\s*- type:\s*/m).slice(1).filter((block) => !block.startsWith("markdown"));
   assert.deepEqual(blocks.map((block) => /^\s*label:\s*(.+)$/m.exec(block)?.[1].trim()), labels);
   const choices = [
@@ -85,14 +86,15 @@ test("Published forms render linked writing, export portable Markdown and share 
     cpSync(join(root, name), join(temp, name), { recursive: true });
   }
   const body = form(fields);
-  const template = readFileSync(join(root, ".github/DISCUSSION_TEMPLATE/garden.yml"), "utf8");
+  const template = readFileSync(join(root, ".github/DISCUSSION_TEMPLATE/r-d.yml"), "utf8");
   const defaultLabels = JSON.parse(/^labels:[ \t]*(\[.*\])[ \t]*\r?$/m.exec(template)?.[1] ?? "[]");
+  const retired = { ...discussion(306, body, [publish, "share: social"]), category: { name: "Garden" } };
   const discussions = [
     fixture.discussions[1], // Existing front matter entry targeted by the form's wiki link.
     discussion(301, body, [publish, "share: discord"]),
     discussion(302, body, defaultLabels), discussion(303, body, ["share: social"]),
     { ...discussion(304, body, [publish, "share: social"]), author: { login: "visitor" } },
-    discussion(305, body, [publish, "share: social"]),
+    discussion(305, body, [publish, "share: social"]), retired,
   ];
   writeFileSync(join(temp, "fixture.json"), JSON.stringify({ ...fixture, discussions }));
   const noNetwork = "data:text/javascript," + encodeURIComponent("globalThis.fetch = () => process.exit(91);");
@@ -122,7 +124,17 @@ test("Published forms render linked writing, export portable Markdown and share 
     }
   }
   const manifest = JSON.parse(readFileSync(join(temp, "social.json"), "utf8")).sort((a, b) => a.number - b.number);
-  await t.test("Submitting the Garden form with its default labels publishes the entry without a social handoff (task 0029)", () => {
+  await t.test("An owner submission in the retired Garden category cannot publish or enter the sharing manifest (task 0032)", () => {
+    assert.equal(socialKind(retired), null);
+    for (const path of ["garden/discussion-306", "rd/306", "rd/306-form-entry-306"]) {
+      assert.equal(existsSync(join(temp, "_site", path)), false, path);
+    }
+    for (const path of ["rd/index.html", "garden/feed.xml", "sitemap.xml"]) {
+      assert.doesNotMatch(read(path), /Form entry 306|discussion-306|\/rd\/306/, path);
+    }
+    assert.equal(manifest.some((post) => post.number === retired.number), false);
+  });
+  await t.test("Submitting the R&D form with its default labels publishes the entry without a social handoff (task 0029)", () => {
     assert.deepEqual(defaultLabels, [publish]);
     assert.match(read("garden/discussion-302/index.html"), /<h1>Form entry 302<\/h1>/);
     assert.equal(manifest.some((post) => post.number === 302), false);
