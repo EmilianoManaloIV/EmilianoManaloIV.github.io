@@ -1721,18 +1721,18 @@ test("a summary-only manifest still previews copy and supplies the LinkedIn card
   ]);
 });
 
-async function checkGardenDiscord(category, createdAt) {
+test("Native R&D Garden entries preview and send once through Amodeus across transfer (task 0032)", async () => {
   const post = {
     kind: "garden", gardenId: "canopy", slug: "canopy-fieldwork", gardenDiscussionSource: true,
     number: 201, title: "Canopy", summary: "Comparing plots.", text: "Comparing plots.",
     url: "https://emilianomanaloiv.github.io/garden/canopy-fieldwork/",
-    updatedAt: createdAt, revision: "a".repeat(64), discord: true,
+    updatedAt: "2026-12-03T00:00:00Z", revision: "a".repeat(64), discord: true,
   };
   const label = (name) => ({ name });
   const publish = label("garden: publish");
   const sharing = [label("share: discord"), label("share: social")];
   let current = {
-    number: 201, title: "Canopy", createdAt, updatedAt: post.updatedAt, category: { name: category },
+    number: 201, title: "Canopy", createdAt: post.updatedAt, updatedAt: post.updatedAt, category: { name: "R&D" },
     author: { login: "EmilianoManaloIV" },
     body: '---\n{"visibility":"published","id":"canopy","slug":"canopy-fieldwork","created":"2026-12-02","type":"Field note","stage":"Seed"}\n---\nField notes.',
     labels: { nodes: [publish, ...sharing] },
@@ -1790,17 +1790,17 @@ async function checkGardenDiscord(category, createdAt) {
   assert.equal(await publishDiscord([{ ...post, number: 202, gardenDiscussionSource: false }], settings, io), true);
   assert.equal(sent.length, 1);
   assert.ok(mock.calls.some(({ url }) => url.includes("/contents/garden-canopy.json")));
-}
+});
 
-async function checkGardenBuffer(category, createdAt) {
+test("Native R&D Garden entries reach LinkedIn and X once while Instagram waits for a photo (task 0032)", async () => {
   const post = {
     kind: "garden", gardenId: "field", slug: "field", gardenDiscussionSource: true,
     number: 203, title: "Field note", summary: "Field observation", text: "Field observation",
     url: "https://emilianomanaloiv.github.io/garden/field/",
-    updatedAt: createdAt, revision: "a".repeat(64), discord: true,
+    updatedAt: "2026-12-03T00:00:00Z", revision: "a".repeat(64), discord: true,
   };
   const current = {
-    number: post.number, title: post.title, createdAt, updatedAt: post.updatedAt, category: { name: category },
+    number: post.number, title: post.title, createdAt: post.updatedAt, updatedAt: post.updatedAt, category: { name: "R&D" },
     author: { login: "EmilianoManaloIV" },
     body: '---\n{"visibility":"published","id":"field","created":"2026-12-02","type":"Field note","stage":"Seed"}\n---\nField observation',
     labels: { nodes: [{ name: "garden: publish" }, { name: "share: social" }] },
@@ -1819,11 +1819,4 @@ async function checkGardenBuffer(category, createdAt) {
   await publishSocial([post], gardenEnv, mock);
   assert.deepEqual(mock.mutations.map(({ input }) => input.channelId), [ids.linkedin, ids.x]);
   assert.ok(mock.reports.some(([, channel, status]) => channel === "instagram" && status.includes("Garden photo")));
-}
-
-for (const [category, createdAt] of [["Garden", "2026-12-02T12:00:00Z"], ["R&D", "2026-12-03T00:00:00Z"]]) {
-  test(category + " entries preview, send once through Amodeus, and retain identity after transfer (tasks 0026, 0030)",
-    () => checkGardenDiscord(category, createdAt));
-  test(category + " entries reach LinkedIn and X once while Instagram waits for an eligible Garden photo (tasks 0026, 0030)",
-    () => checkGardenBuffer(category, createdAt));
-}
+});

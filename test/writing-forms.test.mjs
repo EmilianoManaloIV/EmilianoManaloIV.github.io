@@ -18,10 +18,9 @@ const projectUrl = "https://example.org/notebook";
 const noAnswer = "_No response_";
 const listSummary = "- Use &lt; in HTML";
 
-test("The R&D form matches Garden, and Projects keeps optional metadata followed by required writing (task 0030)", () => {
-  const form = (category) => readFileSync(join(root, ".github/DISCUSSION_TEMPLATE", category + ".yml"), "utf8");
-  assert.equal(form("r-d"), form("garden"));
-  const blocks = form("projects").split(/^\s*- type:\s*/m).slice(1).filter((block) => !block.startsWith("markdown"));
+test("Projects keeps optional metadata followed by required writing (task 0028)", () => {
+  const form = readFileSync(join(root, ".github/DISCUSSION_TEMPLATE/projects.yml"), "utf8");
+  const blocks = form.split(/^\s*- type:\s*/m).slice(1).filter((block) => !block.startsWith("markdown"));
   const fields = ["Project URL", "Project description", "Write-up"];
   assert.deepEqual(blocks.map((block) => /^\s*label:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(block)?.[1]), fields);
   assert.deepEqual(blocks.map((block) => /^\s*required:\s*true\s*$/m.test(block)), [false, false, true]);

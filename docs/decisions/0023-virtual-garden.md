@@ -38,3 +38,7 @@ An R&D submission using the former article form’s opening field keeps the arti
 ## R&D discovery (task 0031)
 
 Render Garden indexes and combined local search on R&D. The previous directory and search addresses redirect to the corresponding R&D sections. Preserve article, feed and Markdown URLs. Search progressively enhances native links with a labeled input and a result count.
+
+## Retire the former Discussion category (task 0032)
+
+R&D is the sole Discussion source for Garden entries and announcement companions. The original category is absent on GitHub and no Discussions use it. Its duplicate template and category-specific fallback can be removed. Published Markdown files and their permanent URLs continue through the same renderer.
