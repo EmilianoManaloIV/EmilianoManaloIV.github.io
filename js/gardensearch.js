@@ -6,7 +6,6 @@ if (controls) {
   const count = controls.querySelector("[data-garden-count]");
   const results = document.querySelector("[data-garden-results]");
   const browse = document.querySelector("[data-rd-browse]");
-  const archive = document.getElementById("entries");
   const entries = Array.from(results.children, (item) => [item, item.dataset.gardenText.toLowerCase()]);
   function search() {
     const query = input.value.trim().toLowerCase();
@@ -17,7 +16,7 @@ if (controls) {
       if (!item.hidden) matches++;
     }
     results.hidden = !query;
-    browse.hidden = archive.hidden = Boolean(query);
+    browse.hidden = Boolean(query);
     count.textContent = !query ? "" : matches ? matches + (matches === 1 ? " result" : " results") :
       "No matches. Try another word or clear your search.";
   }
