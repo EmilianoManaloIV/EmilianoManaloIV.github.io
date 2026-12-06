@@ -330,24 +330,44 @@ function addSocialRevision(page, post, body, media, dir, candidates) {
 
 // Use the existing article shell, then send Garden pages through the same metadata
 // and fingerprint passes as other pages (task 0026).
-async function buildGarden(template, discussions, fixtureMedia, previews, candidates) {
+async function buildGarden(template, discussions, fixtureMedia, previews, candidates, legacyArticles) {
   const sourceDir = join(root, "content", "garden", "published");
   const files = existsSync(sourceDir) ? readdirSync(sourceDir, { withFileTypes: true })
     .filter((file) => file.isFile() && file.name.endsWith(".md"))
     .map(({ name }) => [name, readFileSync(join(sourceDir, name), "utf8")]) : [];
-  const entries = garden.renderGarden(garden.collectEntries(files, discussions, warn), warn);
+  const entries = garden.renderGarden(garden.collectEntries(files, discussions, warn), warn, legacyArticles);
   const shell = template
     .replace(/<title>.*?<\/title>/, "<title>{{title}} | Virtual Garden | Emiliano Panday Manalo IV</title>")
     .replace(/<main id="main">[\s\S]*?<\/main>/, '<main id="main">{{main}}</main>')
-    .replace("</head>", '<link rel="alternate" type="application/atom+xml" title="Virtual Garden" href="/garden/feed.xml">\n</head>');
+    .replace("</head>", '<link rel="alternate" type="application/atom+xml" title="Virtual Garden" href="/rd/feed.xml">\n</head>');
   const page = (title, description, path, main) => r.fill(shell,
     { title: r.escapeHtml(title), description: r.escapeHtml(description), path, main });
   write(join(out, "garden", "index.html"), r.redirectPage("/rd/#garden", SITE));
   write(join(out, "garden", "search", "index.html"), r.redirectPage("/rd/#search", SITE));
   write(join(out, "garden", "feed.xml"), garden.gardenFeed(entries, SITE));
+  write(join(out, "rd", "feed.xml"), garden.gardenFeed(entries, SITE, "/rd/feed.xml"));
+  const claimed = new Set();
+  const shortcuts = new Map();
+  for (const entry of entries) {
+    const paths = [entry.path, garden.gardenPath(entry.slug)];
+    if (entry.companion) {
+      const numeric = "/rd/" + entry.companion.number + "/";
+      const former = r.postPath(entry.companion);
+      shortcuts.set(numeric, entry.path);
+      paths.push(numeric);
+      if (former !== entry.path) {
+        shortcuts.set(former, entry.path);
+        paths.push(former);
+      }
+    }
+    for (const path of paths) {
+      if (claimed.has(path) || existsSync(join(out, path))) throw new Error("R&D permalink collision at " + path);
+      claimed.add(path);
+    }
+  }
   for (const entry of entries) {
     const dir = join(out, entry.path);
-    const companion = discussions.find((d) => d.number === entry.discussion && garden.companionMatches(d, entry));
+    const { companion } = entry;
     entry.minutes = r.readingMinutes(entry.article + entry.notes);
     entry.commentCount = companion ? r.countComments(companion.comments?.nodes ?? []) : null;
     const media = await downloadMedia(entry.article + entry.notes, dir, fixtureMedia);
@@ -359,11 +379,18 @@ async function buildGarden(template, discussions, fixtureMedia, previews, candid
     if (image) previews.set(file, image);
     if (companion) html = addSocialRevision(html, {
       ...companion, kind: "garden", gardenId: entry.id, slug: entry.slug, title: entry.title, path: entry.path,
-      summary: entry.summary, gardenDiscussionSource: entry.fromDiscussion,
+      summary: entry.summary, gardenDiscussionSource: entry.fromDiscussion, discussionTitle: companion.title,
     }, entry.article, media, dir, candidates);
     write(file, html);
     write(join(dir, "entry.md"), garden.gardenMarkdown(entry, entries));
+    // A static copy keeps old fragment, download and relative media links usable without a script (task 0037).
+    const alias = join(out, garden.gardenPath(entry.slug));
+    cpSync(dir, alias, { recursive: true });
+    const aliasFile = join(alias, "index.html");
+    write(aliasFile, html.replace("</head>", '<meta name="robots" content="noindex">\n</head>'));
+    if (image) previews.set(aliasFile, image);
   }
+  for (const [path, target] of shortcuts) write(join(out, path, "index.html"), r.redirectPage(target, SITE));
   return entries;
 }
 
@@ -388,11 +415,14 @@ async function build() {
   // Template values are filled in one pass and never rescanned, so "{{" or "$&" in
   // anything a visitor wrote is inserted as plain text.
   const posts = [];
+  const legacyArticles = new Map();
   const articlePreviews = new Map();
   const socialPosts = [];
   for (const d of discussions.filter(r.isPost)) {
+    if (!Number.isSafeInteger(d.number) || d.number < 1) throw new Error("invalid R&D Discussion number");
     const path = r.postPath(d);
     const dir = join(out, path);
+    if (existsSync(dir) || existsSync(join(out, "rd", String(d.number)))) throw new Error("R&D permalink collision at " + path);
     const comments = d.comments?.nodes ?? [];
     const { richBody: body, body: plainBody, summary } = discussionArticle(d);
     const thread = r.renderComments(comments);
@@ -414,6 +444,7 @@ async function build() {
       discussion_url: r.escapeHtml(d.url),
     });
     const articleFile = join(dir, "index.html");
+    legacyArticles.set(String(d.number), { path, anchors: new Set([...page.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])) });
     articlePreviews.set(articleFile, r.articlePreviewImage(article, media, SITE + path));
     write(articleFile, addSocialRevision(page, post, plainBody, media, dir, socialPosts));
     // /rd/<number>/ always reaches the current address, so renamed posts keep old links working.
@@ -487,7 +518,8 @@ async function build() {
 
   posts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const indexFile = join(out, "rd", "index.html");
-  const gardenEntries = await buildGarden(template, discussions, fixtureMedia, articlePreviews, socialPosts);
+  const gardenEntries = await buildGarden(template, discussions, fixtureMedia, articlePreviews, socialPosts, legacyArticles);
+  const canonicalBySlug = new Map(gardenEntries.map((entry) => [entry.slug, entry.path]));
   // One listing preserves the original article URLs and the authored Garden revision dates (task 0034).
   const collection = [...posts, ...gardenEntries.map((entry) => ({ ...entry, createdAt: entry.created, summary: entry.cardSummary }))];
   const orderDate = (item) => item.revised ?? r.isoDate(item.createdAt);
@@ -522,7 +554,8 @@ async function build() {
     // Normalize published links, including older articles, comments and references.
     const inlineLinks = html.replace(/(<a\b[^<>]*?\shref=")(?:https:\/\/emilianomanaloiv\.github\.io)?\/garden\/(search\/?)?(?:index\.html)?(?:\?[^"#]*)?(?:#([^"]*))?"/g,
       (_, start, search, fragment) => start + "/rd/#" + (search ? "search" : sections.has(fragment) ? fragment : "garden") + '"');
-    writeFileSync(path, inlineLinks);
+    writeFileSync(path, inlineLinks.replace(/(<a\b[^<>]*?\shref=")(?:https:\/\/emilianomanaloiv\.github\.io)?\/garden\/([a-z0-9-]+)(?=\/|[?#"])(?:\/)?([^"]*)"/g,
+      (original, start, slug, suffix) => canonicalBySlug.has(slug) ? start + canonicalBySlug.get(slug) + suffix + '"' : original));
   }
   // Preview and home-screen tags, only for images that exist (ADR 0011).
   const extras = {
@@ -548,6 +581,7 @@ async function build() {
     if (/http-equiv="refresh"/.test(readFileSync(join(out, file), "utf8"))) continue;
     // readdirSync gives "about\index.html" on Windows; URLs use "/".
     const path = `/${file.split(sep).join("/").replace(/index\.html$/, "")}`;
+    if (path.startsWith("/garden/")) continue;
     sitemap.push({ loc: `${SITE}${path}`, lastmod: dated.get(path) });
   }
   write(join(out, "sitemap.xml"), r.sitemapXml(sitemap));

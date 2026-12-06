@@ -53,7 +53,7 @@ it so. These were back-filled from `CLAUDE.md` and ADRs 0001 to 0017 when the pr
   (tasks 0020, 0023 and 0024, ADR 0022). Automatic digests target 5:00 a.m. Pacific and
   only begin sending before noon in that morning window (task 0025, ADR 0022).
 
-- **R-18** Published Markdown and owner Discussions carrying the Garden publication label (applied automatically by the Garden form) render at stable Garden URLs. Readers can browse published relationships and revisions without JavaScript. Sharing is opt-in and uses the existing per-destination tracking and Amodeus announcement channel (ADR 0023).
+- **R-18** Published Markdown and owner Discussions carrying the Garden publication label (applied automatically by the Garden form) render under R&D. Existing Garden URLs retain readable HTML, fragment targets, Markdown, media and feed identities (task 0037). Readers can browse published relationships and revisions without JavaScript. Sharing is opt-in and uses the existing per-destination tracking and Amodeus announcement channel (ADR 0023).
 
 ## Qualities
 - **Q-01** Zero dependencies: no npm packages, frameworks, CDNs, or external stylesheet, script or font

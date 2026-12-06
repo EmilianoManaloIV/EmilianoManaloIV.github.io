@@ -291,7 +291,7 @@ test("A Garden article and its R&D card count visible replies from the next Grap
     };
   `;
   const { out } = buildFixture(t, fixture, { liveMock });
-  const path = "/garden/discussion-66/";
+  const path = "/rd/66-reply-pagination/";
   const article = readFileSync(join(out, path, "index.html"), "utf8").match(/<article\b[^>]*>[\s\S]*?<\/article>/)[0];
   const listing = readFileSync(join(out, "rd/index.html"), "utf8");
   const card = listing.match(/<li class="post-card">[\s\S]*?<\/li>/g)?.find((item) => item.includes('href="' + path + '"'));
@@ -1763,7 +1763,7 @@ function gardenDiscordFixture() {
   const post = {
     kind: "garden", gardenId: "canopy", slug: "canopy-fieldwork", gardenDiscussionSource: true,
     number: 201, title: "Canopy", summary: "Comparing plots.", text: "Comparing plots.",
-    url: "https://emilianomanaloiv.github.io/garden/canopy-fieldwork/",
+    url: "https://emilianomanaloiv.github.io/rd/201-canopy/",
     updatedAt: "2026-12-03T00:00:00Z", revision: "a".repeat(64), discord: true,
   };
   const publish = { name: "garden: publish" };
@@ -1857,7 +1857,7 @@ test("Discord-only Garden entries stay quiet with roles configured and send once
   assert.equal(await publishDiscord([post], settings, io), true);
   assert.equal(await publishDiscord([post], settings, io), true);
   current = { ...current, number: 202, labels: { nodes: sharing } };
-  assert.equal(await publishDiscord([{ ...post, number: 202, gardenDiscussionSource: false }], settings, io), true);
+  assert.equal(await publishDiscord([{ ...post, number: 202, url: SITE + "/rd/202-canopy/", gardenDiscussionSource: false }], settings, io), true);
   assert.equal(sent.length, 1);
   assert.equal(mock.states.at(-1).discord.roleId, undefined);
   assert.ok(mock.calls.some(({ url }) => url.includes("/contents/garden-canopy.json")));
@@ -1924,7 +1924,7 @@ test("Native R&D Garden entries reach LinkedIn and X once while Instagram waits 
   const post = {
     kind: "garden", gardenId: "field", slug: "field", gardenDiscussionSource: true,
     number: 203, title: "Field note", summary: "Field observation", text: "Field observation",
-    url: "https://emilianomanaloiv.github.io/garden/field/",
+    url: "https://emilianomanaloiv.github.io/rd/203-field-note/",
     updatedAt: "2026-12-03T00:00:00Z", revision: "a".repeat(64), discord: true,
   };
   const current = {
@@ -1934,6 +1934,19 @@ test("Native R&D Garden entries reach LinkedIn and X once while Instagram waits 
     labels: { nodes: [{ name: "garden: publish" }, { name: "share: social" }] },
   };
   const gardenEnv = { ...env, GARDEN_PUBLISH: "true" };
+  // Accepted receipts from the old URL keep their original Garden identity after the move (task 0037).
+  const oldUrl = SITE + "/garden/field/";
+  const acceptedAtOldUrl = { status: "accepted", url: oldUrl, revision: "b".repeat(64) };
+  const history = { linkedin: { ...acceptedAtOldUrl, bufferId: "old-linkedin" },
+    x: { ...acceptedAtOldUrl, bufferId: "old-x" }, discord: { ...acceptedAtOldUrl, discordId: discordMessage.id } };
+  const migrated = mockPublisher({ post, current, initialState: history });
+  await publishSocial([post], gardenEnv, migrated);
+  assert.deepEqual(migrated.mutations, []);
+  const saved = migrated.states.at(-1);
+  for (const channel of Object.keys(history)) assert.deepEqual(saved[channel], history[channel]);
+  assert.equal(saved.instagram.status, "not_sent");
+  assert.match(saved.instagram.reason, /Garden photo/);
+  assert.ok(migrated.calls.some(({ url, method }) => method === "PUT" && url.endsWith("/contents/garden-field.json")));
   const stale = mockPublisher({ post, current, page: "" });
   await publishSocial([post], gardenEnv, stale);
   assert.equal(stale.mutations.length, 0);

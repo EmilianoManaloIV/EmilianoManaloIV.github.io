@@ -114,10 +114,12 @@ async function eligibility(post, channel, github, request, sharedLabelRequired =
     if (!discussion || discussion.number !== post.number) return "discussion removed or renamed";
     const kind = socialKind(discussion);
     if (!kind) return "discussion no longer eligible";
+    if (kind !== (post.kind ?? "rd")) return "discussion moved or renamed";
     if (post.kind === "garden") {
       if (!companionMatches(discussion, { id: post.gardenId, slug: post.slug })) return "Garden companion changed";
       gardenPublished ||= hasGardenLabel(discussion);
-    } else if (SITE + socialPath({ ...discussion, kind }) !== post.url) return "discussion moved or renamed";
+    }
+    if (SITE + socialPath({ ...discussion, kind }) !== post.url) return "discussion moved or renamed";
     social ||= channel === "discord" && !sharedLabelRequired ? wantsDiscord(discussion) : wantsSocial(discussion);
     gallery ||= wantsLinkedInGallery(discussion);
     if (social && (channel !== "linkedin" || gallery) && (!post.gardenDiscussionSource || gardenPublished)) break;

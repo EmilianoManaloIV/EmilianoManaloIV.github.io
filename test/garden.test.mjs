@@ -13,8 +13,8 @@ const fixturePath = join(import.meta.dirname, "fixtures", "garden-discussions.js
 const { discussions } = JSON.parse(readFileSync(fixturePath, "utf8"));
 const [canopy, rain, draft] = discussions;
 const site = "https://emilianomanaloiv.github.io";
-const canopyPath = "/garden/canopy-fieldwork/";
-const rainPath = "/garden/rain-log/";
+const canopyPath = "/rd/201-canopy-and-ground/";
+const rainPath = "/rd/202-rain-log/";
 
 function markdown(metadata = {}, body = "Field observation.") {
   const fields = {
@@ -49,6 +49,7 @@ function build(onCleanup, args, files = {}) {
   assert.equal(result.status, 0, result.stdout + result.stderr);
   return {
     read: (path) => readFileSync(join(out, path), "utf8"),
+    bytes: (path) => readFileSync(join(out, path)),
     paths: readdirSync(out, { recursive: true }).map((path) => path.replaceAll("\\", "/")),
     manifest: JSON.parse(readFileSync(manifest, "utf8")),
     log: result.stdout,
@@ -96,9 +97,9 @@ test("Garden cards prefer authored summaries, then Abstract prose, then opening 
   const listing = built.read("rd/index.html");
   const cards = [...listing.matchAll(/<li class="post-card">([\s\S]*?)<\/li>/g)].map(([, card]) => card);
   assert.equal(cards.length, cases.length);
-  for (const { id, summary, expected } of cases) {
+  for (const [index, { id, summary, expected }] of cases.entries()) {
     await t.test(id, () => {
-      const path = "/garden/" + id + "/";
+      const path = "/rd/" + (701 + index) + "-" + id + "/";
       const card = cards.find((item) => item.includes('href="' + path + '"'));
       assert.ok(card, "Missing collection card for " + id);
       assert.equal(card.match(/<\/h3>\s*<p>([\s\S]*?)<\/p>/)?.[1], expected);
@@ -143,10 +144,10 @@ test("R&D publication, discovery and sharing use the Discussion creation date ac
   assert.ok(!published.paths.includes("garden/discussion-311"));
   const recent = landing.match(/<section\b[^>]*id="recent"[^>]*>([\s\S]*?)<\/section>/)[1];
   assert.ok(recent.includes('href="/rd/311-field-journal-311/"'));
-  const latestLinks = [...recent.matchAll(/href="\/garden\/discussion-(31[234])\/"/g)].map(([, n]) => n);
+  const latestLinks = [...recent.matchAll(/href="\/rd\/(31[234])-field-journal-\1\/"/g)].map(([, n]) => n);
   assert.deepEqual(latestLinks, ["313", "314", "312"]);
   for (const number of [312, 313, 314]) {
-    const path = "/garden/discussion-" + number + "/";
+    const path = "/rd/" + number + "-field-journal-" + number + "/";
     assert.ok(published.read(path + "index.html").includes('<link rel="canonical" href="' + site + path + '">'));
     assert.equal(parseEntry(published.read(path + "entry.md")).body, "Field observation.");
     for (const file of ["rd/index.html", "garden/feed.xml", "sitemap.xml"]) {
@@ -154,12 +155,12 @@ test("R&D publication, discovery and sharing use the Discussion creation date ac
     }
   }
   assert.ok(published.paths.includes("garden/rain-log/index.html"));
-  assert.ok(!published.paths.some((path) => /^rd\/31[2-5](?:-|\/|$)/.test(path)));
+  assert.ok(!published.paths.some((path) => /^rd\/315(?:-|\/|$)/.test(path)));
   assertNoPrivateOutput(published, /discussion-315|Field journal 315/);
   assert.deepEqual(published.manifest.map((p) => [p.number, p.kind, p.url, p.discord, p.buffer !== false])
     .sort(([a], [b]) => a - b), [
-    [312, "garden", site + "/garden/discussion-312/", true, true],
-    [314, "garden", site + "/garden/discussion-314/", true, false],
+    [312, "garden", site + "/rd/312-field-journal-312/", true, true],
+    [314, "garden", site + "/rd/314-field-journal-314/", true, false],
   ]);
   const withdrawn = rd(312, cutoff, ["share: social"]);
   assert.equal(socialKind(withdrawn), "garden");
@@ -204,10 +205,10 @@ test("Recently revised mixes every Garden entry with legacy article cards and co
   const cards = [...list.matchAll(/<li\b[^>]*class="post-card"[^>]*>([\s\S]*?)<\/li>/g)].map((match) => match[1]);
   const paths = cards.map((card) => /href="([^"]+)"/.exec(card)[1]);
   const legacy = "/rd/44-journal-44/";
-  const many = "/garden/discussion-66/";
-  const zero = "/garden/discussion-67/";
+  const many = "/rd/66-journal-66/";
+  const zero = "/rd/67-journal-67/";
   const october = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
-  const expected = [zero, many, ...october.map((day) => day === 6 ? legacy : "/garden/observation-" + day + "/")];
+  const expected = [zero, many, ...october.map((day) => day === 6 ? legacy : "/rd/observation-" + day + "/")];
   assert.deepEqual(paths, expected);
   const cardFor = (path) => cards[paths.indexOf(path)];
   assert.match(cardFor(legacy), /class="tag-opinion">Opinion</);
@@ -220,7 +221,7 @@ test("Recently revised mixes every Garden entry with legacy article cards and co
       assert.match(surface, new RegExp("\\b" + count + " comments\\b"));
     }
   }
-  const local = "/garden/observation-12/";
+  const local = "/rd/observation-12/";
   for (const surface of [cardFor(local), built.read(local + "index.html")]) {
     assert.match(surface, /\b1 min read\b/);
     assert.doesNotMatch(surface, /\b\d+ comments?\b/);
@@ -261,16 +262,65 @@ test("R&D rollout keeps legacy form URLs and ignores matching headings inside Ga
   const built = build((cleanup) => t.after(cleanup), ["--fixture", "rollout.json"], {
     "rollout.json": JSON.stringify({ categories: ["R&D", "Projects", "Guestbook"], discussions }),
   });
-  const paths = ["/rd/321-rollout-321/", "/rd/322-rollout-322/", "/garden/discussion-323/"];
+  const paths = ["/rd/321-rollout-321/", "/rd/322-rollout-322/", "/rd/323-rollout-323/"];
   for (const path of paths) {
     assert.ok(built.read(path + "index.html").includes('<link rel="canonical" href="' + site + path + '">'));
   }
-  assert.ok(!built.paths.some((path) => /^(?:garden\/discussion-32[12]|rd\/323)(?:-|\/|$)/.test(path)));
-  assert.match(built.read("garden/discussion-323/entry.md"), /### Article\s+More notes\.\s+### R&D summary\s+Last note\./);
+  assert.ok(!built.paths.some((path) => /^garden\/discussion-32[12](?:-|\/|$)/.test(path)));
+  assert.match(built.read("rd/323-rollout-323/entry.md"), /### Article\s+More notes\.\s+### R&D summary\s+Last note\./);
   assert.deepEqual(built.manifest.map((post) => post.url).sort(), paths.map((path) => site + path).sort());
 });
 
-test("Garden authors get a stable path and a matching published companion (task 0026)", () => {
+test("Discussion 66 keeps its full R&D title slug while historical articles retain their published shortened URLs (task 0037)", (t) => {
+  const title = "A Personal Case-Study Of Artificial Intelligence In My Personal Life";
+  const current = { ...canopy, number: 66, title, body: "### Writing\n\nStudy observations." };
+  const legacy = { ...current, number: 44, createdAt: "2026-10-01T00:00:00Z", body: "Earlier observations.",
+    bodyHTML: "<p>Earlier observations.</p>", labels: { nodes: [] } };
+  const built = build((cleanup) => t.after(cleanup), ["--fixture", "long-title.json"], {
+    "long-title.json": JSON.stringify({ categories: ["R&D"], discussions: [current, legacy] }),
+  });
+  const full = "/rd/66-a-personal-case-study-of-artificial-intelligence-in-my-personal-life/";
+  const historical = "/rd/44-a-personal-case-study-of-artificial-intelligence-in-my-perso/";
+  for (const [number, path] of [[66, full], [44, historical]]) {
+    assert.ok(built.read(path + "index.html").includes('<link rel="canonical" href="' + site + path + '">'));
+    assert.ok(built.read("rd/" + number + "/index.html").includes('content="0; url=' + path + '"'));
+    assert.ok(built.read("rd/index.html").includes('href="' + path + '"'));
+  }
+  assert.ok(built.read("garden/discussion-66/index.html").includes('<link rel="canonical" href="' + site + full + '">'));
+  assert.deepEqual(built.manifest.map((post) => post.url), [site + full]);
+});
+
+for (const published of [true, false]) {
+  const outcome = published ? "follow the renamed entry to its section" : "become plain text after withdrawal";
+  test("Old numbered R&D links " + outcome + " in HTML and Markdown while legacy article links survive (task 0037)", (t) => {
+    const old = "/rd/208-old-title/#section-method";
+    const current = "/rd/208-new-title/";
+    const legacyPath = "/rd/44-original-report/";
+    const renamed = { ...canopy, number: 208, title: "New title", body: "### Writing\n\n## Method\n\nMeasure twice.",
+      labels: { nodes: published ? [{ name: "garden: publish" }] : [] } };
+    const legacy = { ...canopy, number: 44, title: "Original report", createdAt: "2026-10-01T00:00:00Z",
+      body: "Original report text.", bodyHTML: "<p>Original report text.</p>", labels: { nodes: [] } };
+    const body = "Read [the method](" + old + "), [the same section](" + site + old + "), and [the original report](" + legacyPath + ").";
+    const built = build((cleanup) => t.after(cleanup), ["--fixture", "renamed.json"], {
+      "renamed.json": JSON.stringify({ categories: ["R&D"], discussions: [renamed, legacy] }),
+      "content/garden/published/cross-reference.md": markdown({ id: "cross-reference" }, body),
+    });
+    const article = built.read("rd/cross-reference/index.html");
+    const exported = parseEntry(built.read("rd/cross-reference/entry.md")).body;
+    const link = (label) => published ? '<a href="' + current + '#section-method">' + label + "</a>" : label;
+    const md = (label) => published ? "[" + label + "](" + current + "#section-method)" : label;
+    assert.deepEqual({ html: article.match(/<p>Read [\s\S]*?<\/p>/)?.[0], markdown: exported }, {
+      html: "<p>Read " + link("the method") + ", " + link("the same section") +
+        ', and <a href="' + legacyPath + '">the original report</a>.</p>',
+      markdown: "Read " + md("the method") + ", " + md("the same section") + ", and [the original report](" + legacyPath + ").",
+    });
+    assert.ok(built.paths.includes(legacyPath.slice(1) + "index.html"));
+    assert.equal(built.paths.includes(current.slice(1) + "index.html"), published);
+    if (published) assert.match(built.read(current + "index.html"), /id="section-method"/);
+  });
+}
+
+test("Garden authors get a numbered R&D path and a matching published companion (tasks 0026, 0037)", () => {
   const parsed = parseEntry(canopy.body.replaceAll("\n", "\r\n"), canopy);
   assert.deepEqual([parsed.id, parsed.path, parsed.title, parsed.discussion],
     ["canopy", canopyPath, "Canopy & Ground", 201]);
@@ -297,6 +347,23 @@ test("Conflicting Garden IDs cannot silently replace a published entry (task 002
   ]);
 });
 
+test("Verified file companions use the Discussion title, while an unrelated thread cannot claim a file permalink (task 0037)", () => {
+  const file = ["field.md", markdown({ id: "canopy", slug: "canopy-fieldwork", discussion: 201 })];
+  const [verified] = collectEntries([file], [canopy], assert.fail);
+  assert.equal(verified.path, canopyPath);
+  assert.equal(verified.title, "Local fieldwork");
+  const unrelated = { ...rain, number: 201, labels: { nodes: [] } };
+  const [unverified] = collectEntries([file], [unrelated], assert.fail);
+  assert.equal(unverified.path, "/rd/canopy-fieldwork/");
+});
+
+test("File entries cannot claim an existing legacy article or its numeric shortcut (task 0037)", () => {
+  const legacy = { ...canopy, createdAt: "2026-10-01T00:00:00Z", number: 44, title: "Earlier field notes" };
+  for (const slug of ["44", "44-earlier-field-notes"]) {
+    assert.throws(() => collectEntries([["collision.md", markdown({ slug })]], [legacy], assert.fail), /colli|reserved|conflict/i);
+  }
+});
+
 test("Duplicate Garden note definitions and explicit anchors fail with a diagnostic (task 0026)", () => {
   for (const [body, error] of [
     ["[^plot]: First.\n[^plot]: Second.", /duplicate note plot/],
@@ -312,10 +379,10 @@ test("The offline build publishes repository Markdown from the publication folde
     "content/garden/drafts/draft.md": markdown({ id: "local-draft", title: "FIXTURE-PRIVATE-LOCAL" }, "FIXTURE-PRIVATE-LOCAL"),
   });
   const library = workspace.read("rd/index.html").match(/<section\b[^>]*id="library"[^>]*>([\s\S]*?)<\/section>/)?.[1];
-  assert.ok(library?.includes("<h3>Reading library</h3>") && library.includes('href="/garden/local-fieldwork/"'));
-  assert.match(workspace.read("garden/local-fieldwork/index.html"), /Local-only field observation\./);
+  assert.ok(library?.includes("<h3>Reading library</h3>") && library.includes('href="/rd/local-fieldwork/"'));
+  assert.match(workspace.read("rd/local-fieldwork/index.html"), /Local-only field observation\./);
   assert.match(workspace.read("garden/feed.xml"), /<title>Local fieldwork<\/title>/);
-  assert.equal(parseEntry(workspace.read("garden/local-fieldwork/entry.md")).id, "local-fieldwork");
+  assert.equal(parseEntry(workspace.read("rd/local-fieldwork/entry.md")).id, "local-fieldwork");
   assert.ok(!workspace.paths.includes("garden/local-draft/index.html"));
   assertNoPrivateOutput(workspace, /FIXTURE-PRIVATE-LOCAL|local-draft/);
   assert.deepEqual(workspace.manifest, []);
@@ -332,12 +399,37 @@ describe("Garden Discussion fixture build (task 0026)", () => {
       url: "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/44",
       labels: { nodes: [{ name: "opinion" }] }, body: legacyBody,
       bodyHTML: "<p>" + legacyBody.replace("\n\n", "</p><p>") + "</p>" };
-    const mixed = { ...JSON.parse(readFileSync(fixturePath, "utf8")), discussions: [
-      { ...canopy, body: canopy.body + "\n\n" + longParagraph + "Garden final sentence." }, ...discussions.slice(1), legacy,
+    const photo = "https://github.com/user-attachments/assets/canopy-plot.png";
+    const mixed = { ...JSON.parse(readFileSync(fixturePath, "utf8")),
+      media: { [photo]: readFileSync(join(import.meta.dirname, "fixtures/article-preview.png"), "base64") }, discussions: [
+      { ...canopy, body: canopy.body + "\n\n![Survey plot](" + photo + ")\n\n" + longParagraph + "Garden final sentence." }, ...discussions.slice(1), legacy,
     ] };
     built = build((fn) => { cleanup = fn; }, ["--fixture", "mixed.json"], { "mixed.json": JSON.stringify(mixed) });
   });
   after(() => cleanup?.());
+
+  test("Old Garden bookmarks, downloads and shared photos still work without JavaScript (task 0037)", () => {
+    const old = "/garden/canopy-fieldwork/";
+    const alias = built.read(old + "index.html");
+    assert.doesNotMatch(alias, /http-equiv="refresh"/i);
+    assert.match(alias, /<h1>Canopy &amp; Ground<\/h1>/);
+    for (const id of ["section-survey", "garden-note-plot", "garden-cite-id-plot-survey", "garden-ref-plot-1"]) {
+      assert.ok(alias.includes('id="' + id + '"'), old + "#" + id);
+    }
+    assert.ok(alias.includes('<link rel="canonical" href="' + site + canopyPath + '">'));
+    assert.ok(alias.includes('<meta property="og:url" content="' + site + canopyPath + '">'));
+    assert.ok(alias.includes('href="' + canopyPath + 'entry.md"'));
+    assert.deepEqual(built.bytes(old + "entry.md"), built.bytes(canopyPath + "entry.md"));
+    const photo = readFileSync(join(import.meta.dirname, "fixtures/article-preview.png"));
+    const sharedFile = new URL(built.manifest[0].images.x.url);
+    assert.ok(sharedFile.pathname.startsWith(canopyPath));
+    for (const file of ["img-1.png", sharedFile.pathname.slice(canopyPath.length)]) {
+      for (const dir of [old, canopyPath]) assert.deepEqual(built.bytes(dir + file), photo, dir + file);
+    }
+    const map = built.read("sitemap.xml");
+    for (const path of [old, "/garden/rain-log/", "/rd/201/", "/rd/202/"]) assert.ok(!map.includes("<loc>" + site + path + "</loc>"));
+    assert.ok(built.read("rd/201/index.html").includes('content="0; url=' + canopyPath + '"'));
+  });
 
   test("Only published owner entries have public pages and discovery metadata", () => {
     assert.deepEqual(built.paths.filter((path) => /^garden\/.*\.(?:html|md|xml)$/.test(path)).sort(), [
@@ -361,18 +453,19 @@ describe("Garden Discussion fixture build (task 0026)", () => {
   });
 
   test("Visitors can follow anchored links, note returns, references and backlinks", () => {
-    const article = built.read("garden/canopy-fieldwork/index.html");
-    const target = built.read("garden/rain-log/index.html");
+    const article = built.read(canopyPath + "index.html");
+    const target = built.read(rainPath + "index.html");
     for (const entry of [article, target]) assert.match(entry, /<p class="eyebrow">[^<]*<a href="\/rd\/#garden">/);
     assert.ok(article.includes('<link rel="canonical" href="' + site + canopyPath + '">'));
     assert.ok(article.includes('href="' + rainPath + '#section-baseline">rainfall baseline</a>'));
     assert.match(target, /<h2 id="section-baseline">Baseline<\/h2>/);
     assert.match(target, /<a href="\/rd\/#topics">Browse field topics<\/a>/);
+    assert.ok(target.includes('href="' + canopyPath + '#garden-cite-id-plot-survey">survey citation</a>'));
     assert.match(target, /<details data-garden-demo><summary>Try a cube projection<\/summary>/);
     assert.match(target, /src="\/js\/gardendemo\.js\?v=[a-f0-9]{10}"/);
     assert.doesNotMatch(article, /gardendemo\.js/);
-    assert.match(article, /Supports · <a href="\/garden\/rain-log\/">Rain log<\/a>/u);
-    assert.equal([...target.matchAll(/<a href="\/garden\/canopy-fieldwork\/">Canopy &amp; Ground<\/a>/g)].length, 1);
+    assert.match(article, /Supports · <a href="\/rd\/202-rain-log\/">Rain log<\/a>/u);
+    assert.equal([...target.matchAll(/<a href="\/rd\/201-canopy-and-ground\/">Canopy &amp; Ground<\/a>/g)].length, 1);
     assert.match(target, /<h2>Linked from<\/h2>/);
     assert.match(article, /aria-label="Sidenote"[^]*?Sample before noon\./);
     assert.match(article, /id="garden-note-plot">Four quadrats around the oak\./);
@@ -381,7 +474,7 @@ describe("Garden Discussion fixture build (task 0026)", () => {
       assert.ok(article.includes('href="#garden-ref-plot-' + n + '" aria-label="Return to note plot, reference ' + n + '"'));
     }
     assert.match(article, /<h2>References<\/h2>.*href="https:\/\/doi\.org\/10\.1234\/plots">Plot survey<\/a>/);
-    assert.match(article, /href="\/garden\/canopy-fieldwork\/#garden-note-plot">the canopy note/);
+    assert.match(article, /href="\/rd\/201-canopy-and-ground\/#garden-note-plot">the canopy note/);
     assert.match(article, /href="#garden-cite-id-plot-survey" aria-label="Reference Plot survey"/);
     assert.match(article, /href="#garden-source-plot-survey-1" aria-label="Return to reference Plot survey, citation 1"/);
     assert.match(article, /unavailable draft, unavailable section, and \[\^missing\]/);
@@ -392,13 +485,33 @@ describe("Garden Discussion fixture build (task 0026)", () => {
     }
   });
 
-  test("The Garden feed keeps its published entries", () => {
-    const feed = built.read("garden/feed.xml");
+  for (const endpoint of ["/garden/feed.xml", "/rd/feed.xml"]) test(endpoint + " preserves the original Atom IDs and links to the canonical articles (task 0037)", () => {
+    const feed = built.read(endpoint);
     assert.match(feed, /<feed xmlns="http:\/\/www\.w3\.org\/2005\/Atom">/);
-    assert.ok(feed.includes('<link rel="self" href="' + site + '/garden/feed.xml"/>'));
-    assert.equal((feed.match(/<entry>/g) ?? []).length, 2);
-    assert.ok(feed.includes("<entry><id>" + site + canopyPath + "</id><title>Canopy &amp; Ground</title>"));
-    assert.match(feed, /<updated>2026-10-18T00:00:00Z<\/updated>.*<published>2026-10-01T00:00:00Z<\/published>/);
+    const header = feed.split("<entry>")[0];
+    assert.deepEqual([...header.matchAll(/<id>([^<]+)<\/id>/g)].map(([, id]) => id), [site + "/garden/"]);
+    assert.ok(header.includes('<link rel="self" href="' + site + endpoint + '"/>'));
+    const entries = feed.match(/<entry>[\s\S]*?<\/entry>/g) ?? [];
+    const identities = entries.map((entry) => [
+      entry.match(/<id>([^<]+)<\/id>/)[1], entry.match(/<link href="([^"]+)"/)[1],
+    ]).sort(([a], [b]) => a.localeCompare(b));
+    assert.deepEqual(identities, [
+      [site + "/garden/canopy-fieldwork/", site + canopyPath],
+      [site + "/garden/rain-log/", site + rainPath],
+    ]);
+    const canopyEntry = entries.find((entry) => entry.includes("<id>" + site + "/garden/canopy-fieldwork/</id>"));
+    assert.ok(canopyEntry.includes("<title>Canopy &amp; Ground</title>"));
+    assert.match(canopyEntry, /<updated>2026-10-18T00:00:00Z<\/updated>.*<published>2026-10-01T00:00:00Z<\/published>/);
+  });
+
+  test("Readers and feed clients discover the R&D feed from the collection and its Garden articles (task 0037)", () => {
+    const landing = built.read("rd/index.html");
+    assert.match(landing, /<a\b[^>]*href="\/rd\/feed\.xml"[^>]*>Atom feed<\/a>/);
+    for (const path of ["/rd/", canopyPath, rainPath, "/garden/canopy-fieldwork/", "/garden/rain-log/"]) {
+      const head = built.read(path + "index.html").split("</head>")[0];
+      const feeds = head.match(/<link\b(?=[^>]*\brel="alternate")(?=[^>]*\btype="application\/atom\+xml")[^>]*>/g) ?? [];
+      assert.deepEqual(feeds.map((tag) => tag.match(/href="([^"]+)"/)[1]), ["/rd/feed.xml"], path);
+    }
   });
 
   test("The R&D reading column contains the results and the discovery column groups topics (task 0036)", () => {
@@ -449,9 +562,9 @@ describe("Garden Discussion fixture build (task 0026)", () => {
   });
 
   test("Portable Markdown re-imports without a Discussion and keeps public relations and notes", () => {
-    const source = built.read("garden/canopy-fieldwork/entry.md");
+    const source = built.read(canopyPath + "entry.md");
     const entry = parseEntry(source);
-    assert.deepEqual([entry.id, entry.path, entry.title, entry.discussion], ["canopy", canopyPath, "Canopy & Ground", undefined]);
+    assert.deepEqual([entry.id, entry.path, entry.title, entry.discussion], ["canopy", "/rd/canopy-fieldwork/", "Canopy & Ground", undefined]);
     assert.deepEqual(entry.related, [{ id: "rain-log", relation: "Supports" }]);
     assert.equal(entry.references[0].doi, "10.1234/plots");
     assert.equal(entry.revisions[0].change, "Added the comparison plot.");
@@ -460,7 +573,7 @@ describe("Garden Discussion fixture build (task 0026)", () => {
     assert.ok(!entry.body.includes("[[rain-log#unknown"));
     assert.match(source, /\[\[literal-sample\]\]/);
     assert.match(source, /\[\[literal-inline-sample\]\]/);
-    assert.doesNotMatch(source + built.read("garden/canopy-fieldwork/index.html"), /FIXTURE-PRIVATE-|\/garden\/withdrawn-note\/|#section-withdrawn/);
+    assert.doesNotMatch(source + built.read(canopyPath + "index.html"), /FIXTURE-PRIVATE-|\/garden\/withdrawn-note\/|#section-withdrawn/);
   });
 
   test("A published Garden entry with share: discord alone gets a Discord-only manifest row", () => {
@@ -471,6 +584,6 @@ describe("Garden Discussion fixture build (task 0026)", () => {
       url: site + canopyPath, discord: true, buffer: false,
     });
     assert.match(revision, /^[a-f0-9]{64}$/);
-    assert.ok(built.read("garden/canopy-fieldwork/index.html").includes("<!-- social-revision: " + revision + " -->"));
+    assert.ok(built.read(canopyPath + "index.html").includes("<!-- social-revision: " + revision + " -->"));
   });
 });
