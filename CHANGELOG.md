@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-05 (round 56) · Use the R&D directory width for discovery (task 0036, ADR 0023)
+
+**Asked.** “Go ahead with the wider R&D layout.”
+
+**Changed.** Wide screens show articles beside search, expandable topics and the feed. Search precedes the reading list on phones. Topic and article links work without scripts.
+
+**Changed after the review.** Preserved a visible browse link at the search fragment when JavaScript is unavailable.
+
+**Checked.** Offline 411 tests (408 passed, two skips, one todo), fixture 436 (435 passed, one todo), live 441 (438 passed, two skips, one todo). Gzipped JS 20,902 bytes; largest live page 147 KB. Browser checks covered 320, 375, 800, 1280 and 1600 px in both themes and motion settings, a 1920px desktop preview, keyboard search reset and no-script browsing.
+
 ## 2026-12-05 (round 55) · Preview Garden writing on R&D cards (task 0035, ADR 0023)
 
 **Asked.** “Use the summary if I provide one, then the first paragraph of the abstract, then the first prose paragraph.”

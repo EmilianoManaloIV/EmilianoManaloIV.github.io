@@ -50,3 +50,7 @@ Unify the R&D listing without converting historical Discussions. Preserve articl
 ## Amendment (task 0035)
 
 Garden cards prefer the authored summary, then a short excerpt from the first prose paragraph in the Abstract section, then the first prose paragraph of the entry. Excerpts are listing text only. Authored metadata, downloads and announcement content retain their existing meaning.
+
+## Amendment (task 0036)
+
+At the existing desktop breakpoint the R&D directory separates the article list from discovery controls. Topic names expand into links and keyboard search operates on the same combined article set. Long-form pages retain their prose measure.

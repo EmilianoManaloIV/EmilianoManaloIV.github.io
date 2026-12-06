@@ -465,7 +465,7 @@ The workflow matches the live page revision and checks the current GitHub labels
 
 ### Find an article
 
-On the R&D page, type in **Search R&D** to search published Garden entries and earlier articles. All the words you enter must match. Clear the field or press Escape to return to browsing. With JavaScript disabled, use the combined article list and the topic, type and trail lists directly on R&D.
+On wide screens, expand a topic beside the article list to see its entries. On a phone, the topic list follows the articles. On the R&D page, type in **Search R&D** to search published Garden entries and earlier articles. All the words you enter must match. Clear the field or press Escape to return to browsing. With JavaScript disabled, use the combined article list and the topic, type and trail lists directly on R&D.
 
 ### Maintain the Garden
 
