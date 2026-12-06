@@ -1,9 +1,7 @@
 // Public Garden model and Markdown rendering (task 0026, ADR 0023).
 import { escapeHtml as h, isRdGarden, OWNER } from "./render.mjs";
 
-export const GARDEN_CATEGORY = "Garden";
 export const PUBLISH_GARDEN = "garden: publish";
-export const isGarden = (d) => isRdGarden(d) || (d?.category?.name === GARDEN_CATEGORY && d?.author?.login === OWNER);
 export const hasGardenLabel = (d) => d.labels?.nodes?.some(({ name }) => name === PUBLISH_GARDEN);
 export const gardenPath = (slug) => "/garden/" + slug + "/";
 const key = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -117,7 +115,7 @@ export function parseEntry(source, discussion) {
 // Public companion threads explicitly declare the same ID. An unpublished source is never used as a companion.
 export const discussionUrl = (number) => "https://github.com/" + OWNER + "/" + OWNER + ".github.io/discussions/" + number;
 export function companionMatches(d, entry) {
-  if (!isGarden(d)) return false;
+  if (!isRdGarden(d)) return false;
   try {
     const parsed = parseEntry(d.body, d);
     return parsed.id === entry.id && parsed.slug === entry.slug;
@@ -136,7 +134,7 @@ export function collectEntries(files, discussions, warn) {
     try { insert(parseEntry(source)); } catch (error) { throw new Error(file + ": " + error.message); }
   }
   const proposed = [];
-  for (const d of discussions.filter((d) => isGarden(d) && hasGardenLabel(d))) {
+  for (const d of discussions.filter((d) => isRdGarden(d) && hasGardenLabel(d))) {
     try {
       const entry = parseEntry(d.body, d);
       if (entries.has(entry.id) && entries.get(entry.id).slug === entry.slug) continue;
@@ -451,7 +449,7 @@ export function gardenArticle(entry, all, companion, article, notes = entry.note
     (companion ? " · " + link(discussionUrl(companion.number), "Discuss this entry") : "") + "</p></div></article>";
 }
 
-export function recentGardenLinks(entries) {
+function recentGardenLinks(entries) {
   const latest = [...entries].sort((a, b) => b.revised.localeCompare(a.revised) || a.id.localeCompare(b.id));
   return list(latest.slice(0, 10).map((e) => entryLink(e) + " · " + e.revised));
 }

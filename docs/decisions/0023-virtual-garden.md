@@ -13,7 +13,7 @@ A Discussions-only garden would depend on GitHub for primary content. A framewor
 
 ## Decision
 
-Build static pages from an explicit repository publication folder and owner-authored Garden Discussions. Use the same JSON front matter and constrained Markdown in both. Build navigation, backlinks and exports from the resulting public set. Keep stable identities independent of the Discussion number and bind a social handoff to the published revision. Use Amodeus in the existing announcement channel without Garden role mentions. Garden sends require a dedicated rollout switch.
+Build static pages from an explicit repository publication folder and owner-authored Garden Discussions. Use the same JSON front matter and constrained Markdown in both. Build navigation, backlinks and exports from the resulting public set. Keep stable identities independent of the Discussion number and bind a social handoff to the published revision. Use Amodeus in the existing announcement channel with the existing R&D Updates role for social sharing when configured (task 0033). Discord-only sharing remains quiet. Garden sends require a dedicated rollout switch.
 
 ## Consequences
 
@@ -38,3 +38,7 @@ An R&D submission using the former article form’s opening field keeps the arti
 ## R&D discovery (task 0031)
 
 Render Garden indexes and combined local search on R&D. The previous directory and search addresses redirect to the corresponding R&D sections. Preserve article, feed and Markdown URLs. Search progressively enhances native links with a labeled input and a result count.
+
+## Retire the former Discussion category (task 0032)
+
+R&D is the sole Discussion source for Garden entries and announcement companions. The original category is absent on GitHub and no Discussions use it. Its duplicate template and category-specific fallback can be removed. Published Markdown files and their permanent URLs continue through the same renderer.

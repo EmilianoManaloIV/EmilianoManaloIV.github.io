@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { domainToASCII } from "node:url";
-import { articleImages, isPost, isProject, plainText, postPath, projectPath } from "./render.mjs";
+import { articleImages, isPost, isProject, isRdGarden, plainText, postPath, projectPath } from "./render.mjs";
 
-import { gardenPath, isGarden } from "./garden.mjs";
+import { gardenPath } from "./garden.mjs";
 
 export const SOCIAL_LABEL = "share: social";
 export const DISCORD_LABEL = "share: discord";
@@ -17,7 +17,7 @@ export const CHANNELS = ["linkedin", "x", "instagram"];
 export const PHOTO_LIMITS = { linkedin: 20, x: 4, instagram: 20 };
 export const COVER = "/assets/img/rd-social.jpg";
 export const coverImage = (site) => ({ url: site + COVER, alt: "R&D on Emiliano Panday Manalo IV's website" });
-export const socialKind = (discussion) => isProject(discussion) ? "project" : isPost(discussion) ? "rd" : isGarden(discussion) ? "garden" : null;
+export const socialKind = (discussion) => isProject(discussion) ? "project" : isPost(discussion) ? "rd" : isRdGarden(discussion) ? "garden" : null;
 export const socialPath = (post) => post.kind === "garden" ? gardenPath(post.slug) : post.kind === "project" ? projectPath(post) : postPath(post);
 const hasSharingLabel = (discussion, label) =>
   !!socialKind(discussion) && discussion.labels?.nodes?.some(({ name }) => name === label);

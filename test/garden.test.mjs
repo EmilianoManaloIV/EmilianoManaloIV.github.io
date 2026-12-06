@@ -76,7 +76,7 @@ test("R&D publication, discovery and sharing use the Discussion creation date ac
   const discord = rd(314, "2026-12-04T10:00:00Z", [publish, "share: discord"]);
   const malformed = rd(315, cutoff, [publish, "share: social"], "Ordinary discussion.");
   const snapshot = (source) => build((cleanup) => t.after(cleanup), ["--fixture", "journal.json"], {
-    "journal.json": JSON.stringify({ categories: ["Garden", "R&D", "Projects", "Guestbook"],
+    "journal.json": JSON.stringify({ categories: ["R&D", "Projects", "Guestbook"],
       discussions: [legacy, source, latest, discord, malformed, rain] }),
   });
   assert.equal(socialKind(legacy), "rd");
@@ -126,7 +126,7 @@ test("R&D rollout keeps legacy form URLs and ignores matching headings inside Ga
     labels: { nodes: [{ name: "garden: publish" }, { name: "share: social" }] }, body, bodyHTML,
     url: "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/" + number }));
   const built = build((cleanup) => t.after(cleanup), ["--fixture", "rollout.json"], {
-    "rollout.json": JSON.stringify({ categories: ["R&D", "Garden", "Projects", "Guestbook"], discussions }),
+    "rollout.json": JSON.stringify({ categories: ["R&D", "Projects", "Guestbook"], discussions }),
   });
   const paths = ["/rd/321-rollout-321/", "/rd/322-rollout-322/", "/garden/discussion-323/"];
   for (const path of paths) {
@@ -195,7 +195,7 @@ describe("Garden Discussion fixture build (task 0026)", () => {
   before(() => {
     const longParagraph = "Published observations continue. ".repeat(180);
     const legacyBody = "An earlier field report.\n\n" + longParagraph + "Legacy final sentence.";
-    const legacy = { ...canopy, number: 44, title: "Earlier field notes", category: { name: "R&D" },
+    const legacy = { ...canopy, number: 44, title: "Earlier field notes", createdAt: "2026-10-01T00:00:00Z",
       url: "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/44",
       labels: { nodes: [{ name: "opinion" }] }, body: legacyBody,
       bodyHTML: "<p>" + legacyBody.replace("\n\n", "</p><p>") + "</p>" };

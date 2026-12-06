@@ -277,7 +277,7 @@ Actions variable `DISCORD_PING_ROLES` to JSON such as
 strings. A first announcement tagged `share: social` then mentions the role for
 its category. The preview names the selected role while Discord publishing is off.
 An accepted announcement will not resend after role setup or a label change.
-Remove the variable to return shared articles to mention-free webhook delivery.
+Remove the variable to disable role mentions. Garden announcements still use Amodeus.
 
 ### Set up the Studio job feeds
 
@@ -415,6 +415,8 @@ Open **Discussions → New discussion → R&D** on GitHub. Enter a title, leave 
 
 GitHub supplies the title, Discussion number and creation date. The number gives the entry a permanent address such as **/garden/discussion-123/**. Click **Start discussion** when ready to publish. The Garden form applies **garden: publish** automatically, and the next successful site build publishes your entry. Remove that label to withdraw the website entry. For older entries or Discussions created outside the form, add the label manually to publish. Discussions remain public on GitHub regardless of the label. External sharing requires a separate sharing label. To revise the entry, edit the Markdown answers under their original headings and keep **Writing** last.
 
+To change the dropdown choices, edit the [R&D form](../.github/DISCUSSION_TEMPLATE/r-d.yml), the allowed values in [the Garden parser](../tools/garden.mjs), and the [dropdown tests](../test/garden-form.test.mjs). Keep existing values valid while migrating published entries.
+
 For advanced metadata or offline authoring, use the front matter below in **content/garden/published/**. Existing front-matter Discussions remain supported. Keep private drafts outside the public repository and public Discussions.
 
 ~~~markdown
@@ -451,11 +453,11 @@ Optional fields include **ai** for your AI disclosure, **related** objects such 
 
 Supported Markdown includes paragraphs, headings, simple ordered and unordered lists, block quotes, fenced code, inline code, emphasis, strikeout, links, GitHub-hosted image attachments with alt text, and footnotes with return links. Editorial blocks take the form **::: Name** followed by paragraphs and a closing **:::**. The names are Epigraph, Marginalia, Sidenote, Endnote, Postscript, Addendum, Corrigendum, Afterword, Scholarly commentary, Glossary, Definition, Axiom, Hypothesis, Thought experiment, Counterargument, Open question, Author reflection, Retraction, Related readings, Epistemic disclosure and AI-assistance disclosure. Use a GitHub attachment for an authored diagram. Code examples are displayed as text, with basic highlighting for JavaScript fences. Use **demo: cube-projection** to include the built-in keyboard-operable example. Its static explanation is available without JavaScript. Add a new demo only as reviewed first-party code with a static explanation.
 
-Edit an entry in its original source to update it. Remove the file or remove **garden: publish** from the source Discussion to withdraw it after the next successful deployment. To move an entry to Markdown, preserve its ID and slug, set the file's optional **discussion** to the original Discussion number if you want discussion or sharing, then remove **garden: publish**. The companion must remain an owner-authored R&D Garden entry or compatible Garden-category Discussion with matching ID and slug in its public metadata. Announcements already delivered remain visible on their respective channels until moderated there.
+Edit an entry in its original source to update it. Remove the file or remove **garden: publish** from the source Discussion to withdraw it after the next successful deployment. To move an entry to Markdown, preserve its ID and slug, set the file's optional **discussion** to the original Discussion number if you want discussion or sharing, then remove **garden: publish**. The companion must remain an owner-authored R&D Garden entry with matching ID and slug in its public metadata. Announcements already delivered remain visible on their respective channels until moderated there.
 
 ### Share a Garden entry
 
-Add **share: discord** for an Amodeus announcement in Studio's **#website-updates**. Use **share: social** for the existing LinkedIn, X, Instagram and Discord workflow. Add **share: linkedin-gallery** to request the existing LinkedIn gallery format. Instagram holds its delivery when there is no eligible JPEG. Other eligible destinations can still deliver. The dedicated **GARDEN_PUBLISH** Actions variable defaults to preview. Once you approve the rollout, set it to **true** along with the existing switches for the destinations you want. The existing Amodeus bot needs View Channel, Send Messages and Embed Links in the announcement channel. Garden messages carry no role mentions.
+Add **share: discord** for an Amodeus announcement in Studio's **#website-updates**. Use **share: social** for the existing LinkedIn, X, Instagram and Discord workflow. Add **share: linkedin-gallery** to request the existing LinkedIn gallery format. Instagram holds its delivery when there is no eligible JPEG. Other eligible destinations can still deliver. The dedicated **GARDEN_PUBLISH** Actions variable defaults to preview. Once you approve the rollout, set it to **true** along with the existing switches for the destinations you want. The existing Amodeus bot needs View Channel, Send Messages and Embed Links in the announcement channel. With the Studio update roles configured, **share: social** also mentions **@R&D Updates**. Amodeus needs Mention Everyone in that channel for this restricted role mention. Use **share: discord** alone for a quiet announcement. Adding the social label later does not repeat a delivered Discord announcement.
 
 The workflow matches the live page revision and checks the current GitHub labels before delivering. Each destination records delivery against the permanent Garden ID. Checking the same entry again, editing it or transferring it to a file uses the same delivery identity. An ambiguous delivery is retained for review; inspect it before any manual retry.
 

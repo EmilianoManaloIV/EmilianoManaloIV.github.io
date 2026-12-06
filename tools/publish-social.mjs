@@ -233,7 +233,7 @@ const DISCORD_DESTINATION = { guild: "1576818387529637888", channel: "1576818436
 const DISCORD_API = "https://discord.com/api/v10";
 const PING_ROLES = { rd: "R&D Updates", project: "Project Updates" };
 const snowflake = (id) => typeof id === "string" && /^\d{17,20}$/.test(id);
-const roleKind = (post) => post.kind === "project" ? "project" : "rd";
+const roleKind = (kind) => kind === "project" ? "project" : "rd";
 
 function discordRoles(value) {
   if (!value) return null;
@@ -255,7 +255,7 @@ async function checkDiscordBot(roleId, kind, headers, request) {
     get("/channels/" + DISCORD_DESTINATION.channel),
   ]).catch(() => []);
   if (bot?.bot !== true || (kind === "garden" ? bot.id !== AMODEUS : bot.username !== "Amodeus" || !snowflake(bot.id)) ||
-      (roleId && (role?.id !== roleId || role.name !== PING_ROLES[kind] || role.permissions !== "0" || role.mentionable !== false)) ||
+      (roleId && (role?.id !== roleId || role.name !== PING_ROLES[roleKind(kind)] || role.permissions !== "0" || role.mentionable !== false)) ||
       channel?.id !== DISCORD_DESTINATION.channel || channel.guild_id !== DISCORD_DESTINATION.guild) return null;
   if (!Array.isArray(channel.permission_overwrites)) return null;
   const overwrite = channel.permission_overwrites.find(({ type, id }) => type === 1 && id === bot.id);
@@ -270,7 +270,7 @@ function discordPreview(post, role) {
   return { discord: {
     text: post.kind === "garden" ? "Virtual Garden" : post.kind === "project" ? "Projects" : "R&D",
     ...(post.kind === "garden" && { discussion: discussionUrl(post.number) }),
-    ...(role && { role: PING_ROLES[roleKind(post)] }),
+    ...(role && { role: PING_ROLES[roleKind(post.kind)] }),
     linkAttachment: {
       url: post.url, title: clip(post.title, 256), description: clip(post.summary ?? "", 450), thumbnail,
     },
@@ -288,7 +288,7 @@ function discordClient(webhook, botToken, roleFor, request) {
       const mentions = roleId ? { content: `<@&${roleId}>` } : {};
       const allowed_mentions = { parse: [], ...(roleId && { roles: [roleId] }) };
       const message = { ...mentions, allowed_mentions, embeds: [embed] };
-      return { input: { message, roleId, kind: discussion ? "garden" : roleKind(post), useBot: Boolean(roleId || discussion) } };
+      return { input: { message, roleId, kind: discussion ? "garden" : roleKind(post.kind), useBot: Boolean(roleId || discussion) } };
     },
     async send({ message: input, roleId, kind, useBot }, recheck) {
       const headers = { "Content-Type": "application/json" };
@@ -410,12 +410,12 @@ export async function publishDiscord(posts, env, { fetch = globalThis.fetch, rep
   const webhook = env.DISCORD_WEBHOOK_URL ?? "";
   const gardenEnabled = enabled && env.GARDEN_PUBLISH === "true";
   const liveGarden = gardenEnabled && selected.some((post) => post.kind === "garden");
-  const roles = selected.some((post) => post.kind !== "garden" && post.buffer !== false) ? discordRoles(env.DISCORD_PING_ROLES) : null;
-  const roleFor = (post) => post.kind === "garden" || post.buffer === false ? null : roles?.[roleKind(post)];
+  const roles = selected.some((post) => post.buffer !== false) ? discordRoles(env.DISCORD_PING_ROLES) : null;
+  const roleFor = (post) => post.buffer === false ? null : roles?.[roleKind(post.kind)];
   const liveOthers = enabled && selected.some((post) => post.kind !== "garden");
   if (liveOthers || liveGarden) {
     requireProduction(env);
-    if ((roles || liveGarden) && !env.DISCORD_BOT_TOKEN) throw new PublishingError("Save the Amodeus token as DISCORD_BOT_TOKEN");
+    if ((liveGarden || selected.some((post) => post.kind !== "garden" && roleFor(post))) && !env.DISCORD_BOT_TOKEN) throw new PublishingError("Save the Amodeus token as DISCORD_BOT_TOKEN");
     if (!env.GITHUB_TOKEN || (liveOthers && !/^https:\/\/discord\.com\/api\/webhooks\/[0-9]+\/[A-Za-z0-9_-]+$/.test(webhook))) {
       throw new PublishingError("Configure the Studio webhook secret before enabling Discord publishing");
     }

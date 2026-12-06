@@ -66,3 +66,7 @@ Discord returned it. Discord-only announcements and unconfigured deployments
 keep using the incoming webhook. Both senders share the same delivery state.
 [Discord permissions](https://docs.discord.com/developers/topics/permissions)
 [Discord allowed mentions](https://docs.discord.com/developers/resources/message#allowed-mentions-object)
+
+## Amendment (2026-12-05, task 0033)
+
+Garden entries use the installed Amodeus bot for both quiet and role-tagged announcements. For a socially shared entry, the role is R&D Updates. A Garden preview does not require bot credentials. See ADR 0023.
