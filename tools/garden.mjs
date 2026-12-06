@@ -14,6 +14,7 @@ const types = ["Essay", "Evergreen note", "Research note", "Field note", "Litera
   "Aphorism", "Technical experiment", "Philosophical inquiry", "Thought experiment", "Design pattern", "Open question",
   "Creative work", "Interactive explanation", "Project reflection", "Bibliography"];
 const stages = ["Seed", "Developing", "Evergreen", "Dormant", "Reconsidered", "Retracted"];
+export { types as GARDEN_TYPES, stages as GARDEN_STAGES };
 const relations = ["Supports", "Challenges", "Extends", "Inspired by", "Depends on", "Revises", "Contradicts", "Related to"];
 const components = ["Epigraph", "Marginalia", "Sidenote", "Endnote", "Postscript", "Addendum", "Corrigendum", "Afterword",
   "Scholarly commentary", "Glossary", "Definition", "Axiom", "Hypothesis", "Thought experiment", "Counterargument",

@@ -25,7 +25,7 @@ The process stayed deliberate the whole way:
 - **A small Node build** ([`tools/build.mjs`](tools/build.mjs)), itself dependency-free, that runs in **GitHub Actions**.
 - **GitHub Discussions as the content system.**
   - R&D posts, projects, and comments are discussions.
-  - Project skills are labels.
+  - Project skills come from the form, with existing skill labels as a fallback.
   - The guestbook is one pinned discussion, and each comment is a signature.
   - I can publish from the GitHub mobile app.
 - **GitHub Pages** for hosting, rebuilt within about a minute of any post, comment, or label change, and hourly otherwise.
@@ -49,7 +49,7 @@ Studio Discord has an optional join icon, a Discord-only `share: discord` label,
 
 ## What I built
 
-R&D lists Garden entries and earlier articles together with their dates, reading times and Discussion comment counts. Garden cards preview the author’s summary, abstract or opening prose. On wide screens search and topic browsing sit beside the collection. Garden entries and earlier articles share the public R&D directory. Existing Garden bookmarks, downloads and feeds remain available. Project authors can add listing text and a project URL through the Projects form.
+R&D lists Garden entries and earlier articles together with their dates, reading times and Discussion comment counts. Garden cards preview the author’s summary, abstract or opening prose. On wide screens search and topic browsing sit beside the collection. Garden entries and earlier articles share the public R&D directory. Existing Garden bookmarks, downloads and feeds remain available. Projects support browsing by type and topic, form-based skills on About, and card excerpts from a description, abstract or opening prose. See the [owner’s guide to types and topics](docs/MANUAL.md#what-do-i-edit).
 
 Legacy R&D and Projects write-ups preserve code formatting, checklist states, tables,
 alerts, heading links, and footnotes from GitHub Discussions.
@@ -114,7 +114,7 @@ You need Node (24, as CI uses). Python is used only to serve the preview.
 ```bash
 node tools/build.mjs --offline                                # build _site/ without posts
 node tools/build.mjs --fixture test/fixtures/discussions.json # build with sample posts and comments
-node --test                                                   # 444 tests on the sample build, including one todo
+node --test                                                   # 451 tests on the sample build, including one todo
 py -m http.server 8000 --directory _site                      # preview at http://localhost:8000
 ```
 

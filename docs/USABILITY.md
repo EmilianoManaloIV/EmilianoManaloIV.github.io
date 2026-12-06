@@ -77,3 +77,5 @@ Garden cards show a preview even when the writer leaves out a summary. An abstra
 The R&D directory uses wide-screen space for search and topic discovery. The phone layout puts search first, and visitors without JavaScript can follow the search fragment to the ordinary article links (task 0036).
 
 All R&D writing is shareable from one public directory. Historic Garden bookmarks open the same sections, even without scripts, and existing feed subscriptions continue recognizing previously read entries (task 0037).
+
+Project authors can enter topics and skills while writing. Readers can browse the work by type or topic with native disclosures and ordinary links, including with scripts disabled (task 0038).

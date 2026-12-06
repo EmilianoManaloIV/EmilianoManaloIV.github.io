@@ -1,0 +1,134 @@
+{
+  "categories": [
+    "R&D",
+    "Projects",
+    "Guestbook"
+  ],
+  "discussions": [
+    {
+      "number": 901,
+      "title": "Signal Atlas",
+      "category": {
+        "name": "Projects"
+      },
+      "author": {
+        "login": "EmilianoManaloIV"
+      },
+      "url": "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/901",
+      "createdAt": "2026-12-06T12:00:00Z",
+      "labels": {
+        "nodes": [
+          {
+            "name": "skill: Superseded"
+          },
+          {
+            "name": "share: social"
+          }
+        ]
+      },
+      "body": "### Project URL\n\nhttps://example.org/atlas\n\n### Project description\n\nA map of field signals.\n\n### Project type\n\nSoftware tool\n\n### Topics\n\nAudio,  Mapping, audio\n\n### Skills used\n\nRust, Sound design, RUST, ,\n\n### Write-up\n\nOpening prose.\n\n## Abstract\n\nA different abstract.\n\n### Topics\n\nKeep this heading.\n\n![Signal chart](https://github.com/user-attachments/assets/fixture-pixel.png)\n\n| Note |\n| --- |\n| A4 |",
+      "bodyHTML": "<h3 dir=\"auto\">Project URL</h3><p>https://example.org/atlas</p>\n<h3 dir=\"auto\">Project description</h3><p>A map of field signals.</p>\n<h3 dir=\"auto\">Project type</h3><p>Software tool</p>\n<h3 dir=\"auto\">Topics</h3><p>Audio,  Mapping, audio</p>\n<h3 dir=\"auto\">Skills used</h3><p>Rust, Sound design, RUST, ,</p>\n<h3 dir=\"auto\">Write-up</h3><p>Opening prose.</p><h2>Abstract</h2><p>A different abstract.</p><h3>Topics</h3><p>Keep this heading.</p><p><img src=\"https://github.com/user-attachments/assets/fixture-pixel.png\" alt=\"Signal chart\"></p><table><thead><tr><th>Note</th></tr></thead><tbody><tr><td>A4</td></tr></tbody></table>",
+      "comments": {
+        "nodes": []
+      }
+    },
+    {
+      "number": 902,
+      "title": "Light Study",
+      "category": {
+        "name": "Projects"
+      },
+      "author": {
+        "login": "EmilianoManaloIV"
+      },
+      "url": "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/902",
+      "createdAt": "2026-12-05T12:00:00Z",
+      "labels": {
+        "nodes": [
+          {
+            "name": "skill: Rust"
+          },
+          {
+            "name": "skill: Fabrication"
+          }
+        ]
+      },
+      "body": "### Project description\n\n_No response_\n\n### Project type\n\nInteractive artwork\n\n### Topics\n\naudio, Light\n\n### Skills used\n\n_No response_\n\n### Write-up\n\nOpening prose before the abstract.\n\n## aBsTrAcT\n\n> Quoted commentary.\n\n- A list item.\n\n```txt\nexample\n```\n\n![Chart](https://github.com/user-attachments/assets/fixture-pixel.png)\n\n`standalone`\n\nMix **light** & `sound` in the [room](https://example.org/room).\n\nLater prose.",
+      "bodyHTML": "<h3 dir=\"auto\">Project description</h3><p><em>No response</em></p>\n<h3 dir=\"auto\">Project type</h3><p>Interactive artwork</p>\n<h3 dir=\"auto\">Topics</h3><p>audio, Light</p>\n<h3 dir=\"auto\">Skills used</h3><p><em>No response</em></p>\n<h3 dir=\"auto\">Write-up</h3><p>Opening prose before the abstract.</p><h2>aBsTrAcT</h2><blockquote><p>Quoted commentary.</p></blockquote><ul><li>A list item.</li></ul><pre><code>example</code></pre><p><img src=\"https://github.com/user-attachments/assets/fixture-pixel.png\" alt=\"Chart\"></p><p><code>standalone</code></p><p>Mix <strong>light</strong> &amp; <code>sound</code> in the <a href=\"https://example.org/room\">room</a>.</p><p>Later prose.</p>",
+      "comments": {
+        "nodes": []
+      }
+    },
+    {
+      "number": 903,
+      "title": "Blank Form",
+      "category": {
+        "name": "Projects"
+      },
+      "author": {
+        "login": "EmilianoManaloIV"
+      },
+      "url": "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/903",
+      "createdAt": "2026-12-04T12:00:00Z",
+      "labels": {
+        "nodes": []
+      },
+      "body": "### Project type\n\n_No response_\n\n### Topics\n\n_No response_\n\n### Skills used\n\n_No response_\n\n### Write-up\n\nFallback opening.\n\n## Abstract\n\n> No abstract prose.\n\n## Results\n\nLater result.",
+      "bodyHTML": "<h3 dir=\"auto\">Project type</h3><p><em>No response</em></p>\n<h3 dir=\"auto\">Topics</h3><p><em>No response</em></p>\n<h3 dir=\"auto\">Skills used</h3><p><em>No response</em></p>\n<h3 dir=\"auto\">Write-up</h3><p>Fallback opening.</p><h2>Abstract</h2><blockquote><p>No abstract prose.</p></blockquote><h2>Results</h2><p>Later result.</p>",
+      "comments": {
+        "nodes": []
+      }
+    },
+    {
+      "number": 904,
+      "title": "Earlier Form",
+      "category": {
+        "name": "Projects"
+      },
+      "author": {
+        "login": "EmilianoManaloIV"
+      },
+      "url": "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/904",
+      "createdAt": "2026-12-03T12:00:00Z",
+      "labels": {
+        "nodes": [
+          {
+            "name": "skill: Soldering"
+          }
+        ]
+      },
+      "body": "### Project description\n\nOriginal form description.\n\n### Write-up\n\nStill in print.",
+      "bodyHTML": "<h3 dir=\"auto\">Project description</h3><p>Original form description.</p>\n<h3 dir=\"auto\">Write-up</h3><p>Still in print.</p>",
+      "comments": {
+        "nodes": []
+      }
+    },
+    {
+      "number": 24,
+      "title": "Freeform Study",
+      "category": {
+        "name": "Projects"
+      },
+      "author": {
+        "login": "EmilianoManaloIV"
+      },
+      "url": "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/24",
+      "createdAt": "2026-12-02T12:00:00Z",
+      "labels": {
+        "nodes": [
+          {
+            "name": "skill: Soldering"
+          }
+        ]
+      },
+      "body": "Link: https://example.org/prototype\n\n> Quoted\n\n- Parts\n\nFirst ordinary prose.\n\nSecond prose.",
+      "bodyHTML": "<p>Link: <a href=\"https://example.org/prototype\">https://example.org/prototype</a></p><blockquote><p>Quoted</p></blockquote><ul><li>Parts</li></ul><p>First ordinary prose.</p><p>Second prose.</p>",
+      "comments": {
+        "nodes": []
+      }
+    }
+  ],
+  "media": {
+    "https://github.com/user-attachments/assets/fixture-pixel.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+  }
+}

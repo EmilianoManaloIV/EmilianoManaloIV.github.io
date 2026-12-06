@@ -14,6 +14,7 @@ For how the site was made and how it works inside, see the [README](../README.md
 - [Add a project](#add-a-project)
 - [Add a video clip](#add-a-video-clip)
 - [Skills on the About page](#skills-on-the-about-page)
+- [What do I edit? Topics, types, stages and boards](#what-do-i-edit)
 - [The AI-use note](#the-ai-use-note)
 - [The guestbook](#the-guestbook)
 - [Edit, hide, or remove](#edit-hide-or-remove)
@@ -328,12 +329,12 @@ Restore the state file from its history before resuming if it ever goes missing.
 2. Pick the **Projects** category.
 3. Use the project's name as the title.
 4. Optionally paste a full HTTPS address in **Project URL** for the project button.
-5. Write in **Write-up**. Use **Project description** for a short card introduction, or leave it blank to use the opening text.
+5. Optionally choose a **Project type**, enter comma-separated **Topics**, and list **Skills used**. Write in **Write-up**. To choose the card excerpt, enter **Project description**. Otherwise the card previews the first prose paragraph under an **Abstract** heading, then the first prose paragraph of the write-up.
 6. Drag in a screenshot or render. The first image becomes the card picture. With no image, the first [video clip](#add-a-video-clip) is used instead, and with neither, the card shows a placeholder.
 7. Click **Start discussion**.
-8. In the right sidebar, open **Labels** and pick the project's skills. See the next section.
+8. If you want to announce the project, follow the separate [social sharing instructions](#announce-an-rd-post-on-social-media). Topics and skills alone publish no announcements.
 
-When editing a submitted form, keep the generated field headings in order. For new submissions, an opening `### Article` (R&D) or `### Write-up` (Projects) marks the start of form writing even when optional fields are omitted. Older freeform projects still support a first line of `Link: https://…` for the button. Older freeform R&D posts also continue to publish. Skills, opinion and announcements use their existing labels.
+When editing a submitted form, keep the generated field headings in order and leave **Write-up** last. Projects created with the previous form can keep their original fields. Older freeform projects still support an opening `Link: https://…` line.
 
 The project shows up on your [Projects page](https://emilianomanaloiv.github.io/projects/), newest first, with its own page at `/projects/<number>-<title>/` where visitors can comment. The home page previews your two newest projects and links to the Projects page for the rest.
 
@@ -353,16 +354,36 @@ Visitors can't add clips: videos in comments and guestbook signatures never appe
 
 ## Skills on the About page
 
-Skills are GitHub labels whose names start with `skill: `, for example `skill: C++` or `skill: Unity3D`.
+Enter skills in **Skills used**, for example `C++, Blender, Shader Programming`. A populated field supplies the complete list for that project. If it is empty, the build uses existing `skill: <name>` labels. Blendity and UNOverse can keep their labels.
 
-- **On a project:** a skill label shows as a tag on the project's card and page.
+- **On a project:** each skill appears on the card and page.
 - **On the About page:** the "From my projects" list shows every skill used by at least one project. Each skill has a count, and hovering over it names the projects that use it.
-- **New skill:** create a label named `skill: <name>` from the Labels picker, or from **Issues → Labels → New label**. The skill labels use the color `#D9822B`.
+- **New skill:** type its name into the field. Repeating a skill with different capitalization in one project counts once.
 - **Other labels** such as `bug` or `enhancement` never appear on the site.
 
-Adding or removing a label rebuilds the site, so the About page stays in sync. A skill disappears from About once no project uses it, but the label stays in the repository for reuse.
+Edit the field in the original Discussion to correct a spelling. To remove the last skill on a project that used labels, clear the field and remove the corresponding legacy label from that Discussion. A skill disappears from About once no project uses it.
 
 Other skill groups on the About page, such as tools or languages, are still written by hand in `about/index.html`.
+
+## What do I edit?
+
+| I want to… | Where to edit | Result after the next successful build |
+|---|---|---|
+| Add a topic | Type a comma-separated name into **Topics** on an R&D or Projects Discussion. | That page’s topic index includes the entry. To consolidate two spellings, edit the affected Discussions. |
+| Add a project skill | Type it in **Skills used** on the Projects form. | The project and About page show the skill. |
+| Offer a new R&D type or stage | Edit [the R&D form](../.github/DISCUSSION_TEMPLATE/r-d.yml), the accepted choices in [the Garden model](../tools/garden.mjs), and the [form checks](../test/garden-form.test.mjs). | The dropdown offers the choice for new writing and the build accepts it. |
+| Offer a new project type | Edit [the Projects form](../.github/DISCUSSION_TEMPLATE/projects.yml) and its accepted types in [the form parser](../tools/writing-form.mjs). Run the [Project form checks](../test/writing-forms.test.mjs). | Projects appear under that type when an author uses it. |
+| Start a separate Discussion board | On GitHub, open **Discussions → Categories → pencil icon → New category**. Choose a name, format and description. | GitHub gains a board. Publishing it on the website requires an explicit build route. |
+
+**R&D example.** To publish a field observation, choose **R&D → Field note**, keep the **Seed** stage, and enter `Accessibility, Interaction Design` in **Topics**. Put the text in **Writing** and citations in **Sources**. To add *Methods note* as a permanent choice, append it to **Entry type** in the form and the type list in the Garden model. For a stage, edit **Growth stage** and the stage list instead. GitHub dropdown defaults are zero-based indexes. Keep **Research note** and **Seed** selected if you reorder the choices. Each new type appears in the type index automatically. **Open question** and **Reading Library** have explicit type filters, and **Retracted** triggers a notice. Adjust those rules only if the new choice should share that behavior. A growth stage describes editorial maturity; epistemic status describes the basis of a claim.
+
+**Projects example.** For a shader tool, choose **Software tool**, enter `Computer Graphics, Creative Tools` in **Topics**, and `C++, Blender` in **Skills used**. Write a custom card description or put a paragraph under `## Abstract` in the write-up. The project appears under both topics and the selected type. About counts the two skills. To add *Installation* as a fifth type, append it to the dropdown and accepted choices, then use it in a local fixture Discussion. Keep classification optional. Open the Projects preview, expand **Installation**, and follow its project link.
+
+**Renaming or retiring a choice.** GitHub saves the selected text in the Discussion body. To keep previously published entries readable, map the old name to its replacement in the build or keep it as an accepted historical value. Remove it from the form if new submissions should stop offering it. Add a fixture with the old spelling, and update the dropdown consistency test to distinguish historical values from current options. Check R&D defaults, special lists and notices when renaming a type or stage. Preserve the project or article address and its announcement identity.
+
+**Adding a publishing board.** Give the category a form under `.github/DISCUSSION_TEMPLATE/`, using its GitHub category slug for the filename (for example, `studio-notes.yml`). To publish it on the site, define owner and category eligibility, the output address, and where entries appear in discovery. Add fixtures for eligible and ineligible submissions. Decide separately whether that board participates in social sharing. For ordinary project types such as *Installation*, use the existing **Projects** board. [GitHub category management](https://docs.github.com/en/discussions/managing-discussions-for-your-community/managing-categories-for-discussions-in-your-repository) · [GitHub category forms](https://docs.github.com/en/discussions/managing-discussions-for-your-community/creating-discussion-category-forms)
+
+**Preview a change.** Run `node --test test/garden-form.test.mjs test/writing-forms.test.mjs`. For Projects, put the new choice in the [classified Projects fixture](../test/fixtures/classified-projects.json), then run `node tools/build.mjs --fixture test/fixtures/classified-projects.json`. Run `py -m http.server 8002 --directory _site` and open `/projects/`. The R&D form checks exercise the Garden choices. Complete the offline, fixture, and live-content checks before merging.
 
 ## The AI-use note
 

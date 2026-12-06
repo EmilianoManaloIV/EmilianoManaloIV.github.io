@@ -274,12 +274,13 @@ The owner's step-by-step guide is `docs/MANUAL.md`; these are the conventions th
   until fixed; the Actions log names the page.
 - **Projects:** discussions by `EmilianoManaloIV` in **Projects** become a card on the Projects page
   (newest first; the newest two also on the home page) and a page at `/projects/<number>-<title>/`. Card
-  text is the first paragraph; the card image is the first image, or the first clip if there is none. A
+  text comes from Project description, then Abstract, then the first prose paragraph. The card image
+  is the first image, or the first clip if there is none. A
   first line of
   exactly `Link: https://…` becomes the "<Title> link" button and is removed from the text; any other first
-  line means no button, and the text stays as written. Labels named
-  `skill: <name>` show on the project and in the About page's "From my projects" list with counts; other
-  labels are ignored.
+  line means no button, and the text stays as written. Project type and comma-separated Topics group
+  projects on the Projects page. Skills used supplies the project's skills and About counts. An empty
+  field falls back to `skill: <name>` labels. See the owner's manual for extending the forms.
 - **Clips:** `.mp4` (H.264) or `.webm` dragged into a discussion, under 10 MB and ideally under 4 MB, named
   for what it shows (`orbit-demo.mp4` becomes "orbit demo"). It plays muted and looped while the site's
   motion is on. HEVC recordings are dropped with a build warning; the owner exports them as H.264 MP4
