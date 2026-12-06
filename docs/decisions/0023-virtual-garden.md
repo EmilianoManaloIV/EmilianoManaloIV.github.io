@@ -42,3 +42,7 @@ Render Garden indexes and combined local search on R&D. The previous directory a
 ## Retire the former Discussion category (task 0032)
 
 R&D is the sole Discussion source for Garden entries and announcement companions. The original category is absent on GitHub and no Discussions use it. Its duplicate template and category-specific fallback can be removed. Published Markdown files and their permanent URLs continue through the same renderer.
+
+## Amendment (task 0034)
+
+Unify the R&D listing without converting historical Discussions. Preserve article URLs, original formatting, comments and sharing records. Use a recorded Garden revision or the original publication date for ordering. Only show a comment count when a verified discussion exists.

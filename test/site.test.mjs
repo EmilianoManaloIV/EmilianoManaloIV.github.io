@@ -555,7 +555,9 @@ test("R&D and Guestbook show the owner's landing copy and only display empty mes
     const page = `${key}/index.html`;
     const text = html(page);
     const hero = text.match(new RegExp('<section id="' + key + '"[^>]*>[\\s\\S]*?</section>'))?.[0] ?? "";
-    const entries = text.match(/<section id="entries"[\s\S]*?<\/section>/)?.[0] ?? "";
+    const entries = key === "rd" ? text.match(/<div\b[^>]*\bid="entries"[^>]*>[\s\S]*?<\/div>/)?.[0] :
+      text.match(/<section id="entries"[\s\S]*?<\/section>/)?.[0];
+    assert.ok(entries, page + ": the entries fragment reaches the list");
     const intro = fields[key + "-intro"];
     const empty = fields[key + "-empty"];
     assert.ok(intro && hero.includes(`<p class="lede">${intro}</p>`), `${page}: the hero shows the owner's introduction`);

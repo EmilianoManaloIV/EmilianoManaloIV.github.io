@@ -82,12 +82,17 @@
             <div role="search" aria-label="R&amp;D" data-garden-controls hidden>
               <label for="garden-query">Search R&amp;D</label>
               <input id="garden-query" type="search" aria-describedby="search-help" aria-controls="search-results">
-              <p id="search-help">Search Garden entries and earlier articles by title, topic, or words in the text.</p>
+              <p id="search-help">Search all R&amp;D writing by title, topic, or words in the text.</p>
               <p role="status" data-garden-count></p>
             </div>
             <!-- RD SEARCH RESULTS -->
           </div>
           <div data-rd-browse>
+            <section id="recent"><h3>Recently revised</h3>
+              <div id="entries"><ol class="post-list" data-post-list><!-- POSTS --></ol>
+                <p class="empty-state" data-text="rd-empty">First entries coming soon. Meanwhile, start or join a conversation in <a href="https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions">GitHub Discussions</a>.</p>
+              </div>
+            </section>
             <!-- GARDEN INDEX -->
             <p><a href="/garden/feed.xml">Atom feed</a></p>
           </div>
@@ -95,18 +100,9 @@
       </div>
     </section>
 
-    <section id="entries" class="section" data-label="02 — Earlier articles">
+    <section id="how" class="section" data-label="02 — How this works">
       <div class="container">
-        <h2 class="section-title"><span class="section-index" aria-hidden="true">02 /</span> Earlier articles</h2>
-        <!-- The build (tools/build.mjs) fills this list from GitHub Discussions, newest first. -->
-        <ol class="post-list" data-post-list><!-- POSTS --></ol>
-        <p class="empty-state" data-text="rd-empty">First entries coming soon. Meanwhile, start or join a conversation in <a href="https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions">GitHub Discussions</a>.</p>
-      </div>
-    </section>
-
-    <section id="how" class="section" data-label="03 — How this works">
-      <div class="container">
-        <h2 class="section-title"><span class="section-index" aria-hidden="true">03 /</span> How this works</h2>
+        <h2 class="section-title"><span class="section-index" aria-hidden="true">02 /</span> How this works</h2>
         <div class="prose" data-text="rd-how">
           <p>Each entry is a short write-up of something I learned, tried, or am still figuring out. Every entry ends with a link to its own discussion thread on GitHub, where questions, corrections, and counterpoints are welcome.</p>
         </div>

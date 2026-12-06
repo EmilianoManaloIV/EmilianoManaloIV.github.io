@@ -69,3 +69,5 @@ R&D offers one entrance to Garden writing and reading. The landing page lists re
 Readers can search and browse both collections on R&D. Keyboard focus stays in the field as results update; clearing it restores the usual reading lists (task 0031).
 
 Garden readers who subscribe to R&D Updates can receive shared Garden announcements through the same role. Authors can still choose a quiet Discord-only announcement (task 0033).
+
+Readers browse one R&D collection regardless of which form the author used. Reading time and visible Discussion comment counts appear alongside dates (task 0034).

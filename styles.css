@@ -2152,7 +2152,7 @@ html:not(.js) .model {
   padding-block-start: var(--space-4);
 }
 
-#search [hidden], #garden [data-rd-browse][hidden], #entries[hidden] {
+#search [hidden], #garden [data-rd-browse][hidden] {
   display: none;
 }
 

@@ -44,7 +44,11 @@ const warn = (message) => console.log(process.env.GITHUB_ACTIONS ? `::warning::$
 // == Content sources
 
 const COMMENT = "url createdAt isMinimized bodyHTML author { login }";
-const COMMENTS = `comments(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${COMMENT} replies(first: 50) { nodes { ${COMMENT} } } } }`;
+const REPLIES = `pageInfo { hasNextPage endCursor } nodes { ${COMMENT} }`;
+const MORE_REPLIES = `query($id: ID!, $after: String!) {
+  node(id: $id) { ... on DiscussionComment { replies(first: 50, after: $after) { ${REPLIES} } } }
+}`;
+const COMMENTS = `comments(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { id ${COMMENT} replies(first: 50) { ${REPLIES} } } }`;
 const LABELS = "labels(first: 100) { pageInfo { hasNextPage endCursor } nodes { name } }";
 const DISCUSSIONS = `query($owner: String!, $name: String!, $cursor: String, $after: String) {
   repository(owner: $owner, name: $name) {
@@ -121,13 +125,24 @@ async function fetchDiscussions() {
         warn("could not read all social labels for discussion #" + discussion.number);
       }
     }
-    if (r.isRdGarden(discussion)) continue;
     let { pageInfo } = discussion.comments;
     while (pageInfo.hasNextPage) {
       const thread = (await graphql(auth, MORE_COMMENTS, { owner, name, number: discussion.number, after: pageInfo.endCursor })).repository.discussion;
       if (!thread) break; // Deleted while building; the next build drops it.
       discussion.comments.nodes.push(...thread.comments.nodes);
       pageInfo = thread.comments.pageInfo;
+    }
+    // The list and article count visible replies across the entire R&D thread (task 0034).
+    if (r.isPost(discussion) || r.isRdGarden(discussion)) {
+      for (const comment of discussion.comments.nodes.filter((c) => c && !c.isMinimized)) {
+        let next = comment.replies?.pageInfo;
+        while (next?.hasNextPage) {
+          const { node } = await graphql(auth, MORE_REPLIES, { id: comment.id, after: next.endCursor });
+          if (!node) break;
+          comment.replies.nodes.push(...node.replies.nodes);
+          next = node.replies.pageInfo;
+        }
+      }
     }
   }
   return { discussions: all, categories, media: null };
@@ -333,6 +348,8 @@ async function buildGarden(template, discussions, fixtureMedia, previews, candid
   for (const entry of entries) {
     const dir = join(out, entry.path);
     const companion = discussions.find((d) => d.number === entry.discussion && garden.companionMatches(d, entry));
+    entry.minutes = r.readingMinutes(entry.article + entry.notes);
+    entry.commentCount = companion ? r.countComments(companion.comments?.nodes ?? []) : null;
     const media = await downloadMedia(entry.article + entry.notes, dir, fixtureMedia);
     const article = localize(entry.article, media);
     const file = join(dir, "index.html");
@@ -471,9 +488,14 @@ async function build() {
   posts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const indexFile = join(out, "rd", "index.html");
   const gardenEntries = await buildGarden(template, discussions, fixtureMedia, articlePreviews, socialPosts);
-  const rdIndex = r.insertAt(readFileSync(indexFile, "utf8"), "<!-- POSTS -->", posts.map(r.postCard).join("\n          "));
+  // One listing preserves the original article URLs and the authored Garden revision dates (task 0034).
+  const collection = [...posts, ...gardenEntries.map((entry) => ({ ...entry, createdAt: entry.created }))];
+  const orderDate = (item) => item.revised ?? r.isoDate(item.createdAt);
+  collection.sort((a, b) => orderDate(b).localeCompare(orderDate(a)) || b.createdAt.localeCompare(a.createdAt) || a.path.localeCompare(b.path));
+  const rdIndex = r.insertAt(readFileSync(indexFile, "utf8"), "<!-- POSTS -->", collection.map(r.postCard).join("\n          "));
   const directory = garden.gardenIndex(gardenEntries);
   const sections = new Set([...directory.matchAll(/<section id="([^"]+)"/g)].map((match) => match[1]));
+  sections.add("recent");
   const browse = r.insertAt(rdIndex, "<!-- GARDEN INDEX -->", directory);
   write(indexFile, r.insertAt(browse, "<!-- RD SEARCH RESULTS -->", garden.rdSearchResults(gardenEntries, posts)));
 

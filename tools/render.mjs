@@ -603,10 +603,15 @@ export function fill(template, values) {
 export const isOpinion = (d) => (d?.labels?.nodes ?? []).some((node) => /^opinion$/i.test(String(node?.name ?? "").trim()));
 export const opinionTag = (d) => (isOpinion(d) ? ' · <span class="tag-opinion">Opinion</span>' : "");
 
+export function readingDetails(minutes, count) {
+  return minutes + " min read" + (count == null ? "" : " · " + count + (count === 1 ? " comment" : " comments"));
+}
+
 export function postCard(post) {
-  const n = post.commentCount;
+  const revision = post.revised && post.revised !== isoDate(post.createdAt)
+    ? ` · Revised <time datetime="${post.revised}">${formatDate(post.revised)}</time>` : "";
   return `<li class="post-card">
-            <p class="eyebrow"><time datetime="${isoDate(post.createdAt)}">${formatDate(post.createdAt)}</time> · ${post.minutes} min read · ${n} ${n === 1 ? "comment" : "comments"}${opinionTag(post)}</p>
+            <p class="eyebrow"><time datetime="${isoDate(post.createdAt)}">${formatDate(post.createdAt)}</time> · ${readingDetails(post.minutes, post.commentCount)}${revision}${opinionTag(post)}</p>
             <h3><a href="${post.path}">${escapeHtml(post.title)}</a></h3>
             <p>${escapeHtml(post.summary)}</p>
           </li>`;

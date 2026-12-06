@@ -1,5 +1,5 @@
 // Public Garden model and Markdown rendering (task 0026, ADR 0023).
-import { escapeHtml as h, isRdGarden, OWNER } from "./render.mjs";
+import { escapeHtml as h, isRdGarden, readingDetails, OWNER } from "./render.mjs";
 
 export const PUBLISH_GARDEN = "garden: publish";
 export const hasGardenLabel = (d) => d.labels?.nodes?.some(({ name }) => name === PUBLISH_GARDEN);
@@ -423,6 +423,7 @@ const entryLink = ({ path, title }) => link(path, h(title));
 export function gardenArticle(entry, all, companion, article, notes = entry.notes) {
   const details = [
     "Created " + entry.created,
+    readingDetails(entry.minutes, entry.commentCount),
     ...(entry.created === entry.revised ? [] : ["Revised " + entry.revised]),
     ...(entry.topics.length ? ["Topics · " + h(entry.topics.join(", "))] : []),
   ];
@@ -449,13 +450,8 @@ export function gardenArticle(entry, all, companion, article, notes = entry.note
     (companion ? " · " + link(discussionUrl(companion.number), "Discuss this entry") : "") + "</p></div></article>";
 }
 
-function recentGardenLinks(entries) {
-  const latest = [...entries].sort((a, b) => b.revised.localeCompare(a.revised) || a.id.localeCompare(b.id));
-  return list(latest.slice(0, 10).map((e) => entryLink(e) + " · " + e.revised));
-}
-
 export function gardenIndex(entries) {
-  if (!entries.length) return "<p>No Garden entries have been published yet.</p>";
+  if (!entries.length) return "";
   const groups = (values) => {
     const groups = new Map();
     for (const entry of entries) for (const value of values(entry)) {
@@ -466,8 +462,7 @@ export function gardenIndex(entries) {
       "<h4>" + h(name) + "</h4>" + list(items.map(entryLink))).join("");
   };
   const section = (id, name, items) => items ? '<section id="' + id + '"><h3>' + name + "</h3>" + items + "</section>" : "";
-  return section("recent", "Recently revised", recentGardenLinks(entries)) +
-    '<details><summary>Browse the Garden by topic, type, or trail</summary>' +
+  return '<details><summary>Browse the Garden by topic, type, or trail</summary>' +
     section("start", "Start here", list(entries.filter((e) => e.startingPoint).map(entryLink))) +
     section("topics", "Topics", groups((e) => e.topics)) +
     section("types", "Entry types", groups((e) => [e.type])) +
