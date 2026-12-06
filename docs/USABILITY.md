@@ -67,3 +67,5 @@ The Garden form applies its website publication label on submission, so authors 
 R&D offers one entrance to Garden writing and reading. The landing page lists recently revised entries, links to browsing and search, and retains earlier articles (task 0030).
 
 Readers can search and browse both collections on R&D. Keyboard focus stays in the field as results update; clearing it restores the usual reading lists (task 0031).
+
+Garden readers who subscribe to R&D Updates can receive shared Garden announcements through the same role. Authors can still choose a quiet Discord-only announcement (task 0033).

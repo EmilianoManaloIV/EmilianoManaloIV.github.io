@@ -277,7 +277,7 @@ Actions variable `DISCORD_PING_ROLES` to JSON such as
 strings. A first announcement tagged `share: social` then mentions the role for
 its category. The preview names the selected role while Discord publishing is off.
 An accepted announcement will not resend after role setup or a label change.
-Remove the variable to return shared articles to mention-free webhook delivery.
+Remove the variable to disable role mentions. Garden announcements still use Amodeus.
 
 ### Set up the Studio job feeds
 
@@ -457,7 +457,7 @@ Edit an entry in its original source to update it. Remove the file or remove **g
 
 ### Share a Garden entry
 
-Add **share: discord** for an Amodeus announcement in Studio's **#website-updates**. Use **share: social** for the existing LinkedIn, X, Instagram and Discord workflow. Add **share: linkedin-gallery** to request the existing LinkedIn gallery format. Instagram holds its delivery when there is no eligible JPEG. Other eligible destinations can still deliver. The dedicated **GARDEN_PUBLISH** Actions variable defaults to preview. Once you approve the rollout, set it to **true** along with the existing switches for the destinations you want. The existing Amodeus bot needs View Channel, Send Messages and Embed Links in the announcement channel. Garden messages carry no role mentions.
+Add **share: discord** for an Amodeus announcement in Studio's **#website-updates**. Use **share: social** for the existing LinkedIn, X, Instagram and Discord workflow. Add **share: linkedin-gallery** to request the existing LinkedIn gallery format. Instagram holds its delivery when there is no eligible JPEG. Other eligible destinations can still deliver. The dedicated **GARDEN_PUBLISH** Actions variable defaults to preview. Once you approve the rollout, set it to **true** along with the existing switches for the destinations you want. The existing Amodeus bot needs View Channel, Send Messages and Embed Links in the announcement channel. With the Studio update roles configured, **share: social** also mentions **@R&D Updates**. Amodeus needs Mention Everyone in that channel for this restricted role mention. Use **share: discord** alone for a quiet announcement. Adding the social label later does not repeat a delivered Discord announcement.
 
 The workflow matches the live page revision and checks the current GitHub labels before delivering. Each destination records delivery against the permanent Garden ID. Checking the same entry again, editing it or transferring it to a file uses the same delivery identity. An ambiguous delivery is retained for review; inspect it before any manual retry.
 
