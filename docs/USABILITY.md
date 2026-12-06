@@ -71,3 +71,5 @@ Readers can search and browse both collections on R&D. Keyboard focus stays in t
 Garden readers who subscribe to R&D Updates can receive shared Garden announcements through the same role. Authors can still choose a quiet Discord-only announcement (task 0033).
 
 Readers browse one R&D collection regardless of which form the author used. Reading time and visible Discussion comment counts appear alongside dates (task 0034).
+
+Garden cards show a preview even when the writer leaves out a summary. An abstract takes priority over other prose (task 0035).

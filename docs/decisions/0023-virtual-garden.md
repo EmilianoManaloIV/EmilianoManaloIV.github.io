@@ -46,3 +46,7 @@ R&D is the sole Discussion source for Garden entries and announcement companions
 ## Amendment (task 0034)
 
 Unify the R&D listing without converting historical Discussions. Preserve article URLs, original formatting, comments and sharing records. Use a recorded Garden revision or the original publication date for ordering. Only show a comment count when a verified discussion exists.
+
+## Amendment (task 0035)
+
+Garden cards prefer the authored summary, then a short excerpt from the first prose paragraph in the Abstract section, then the first prose paragraph of the entry. Excerpts are listing text only. Authored metadata, downloads and announcement content retain their existing meaning.

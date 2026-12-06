@@ -95,6 +95,8 @@ Your About & CV page has a **Download CV (PDF)** link to [`assets/cv/emiliano-ma
 3. Click **Start discussion**. The form applies **garden: publish**. After the next successful build, the entry appears in the Garden, and the R&D page lists it alongside earlier articles. The list uses your recorded revision date, or the publication date when no revision is recorded.
 4. For citations, withdrawal, downloads and optional announcements, see [Virtual Garden](#virtual-garden).
 
+To choose the text on a Garden card, set the optional `summary` in the entry’s JSON front matter. When using the R&D form, you can simply write a `## Abstract` heading followed by a paragraph under **Writing**. The card previews that paragraph, or your first ordinary paragraph if there is no abstract paragraph. Automatic excerpts use the same roughly 160-character limit as older article cards.
+
 Earlier R&D articles keep their original pages, comments and article formatting. Find them under **Virtual Garden → Recently revised** on the R&D page. Each listing shows its date and estimated reading time. Entries connected to a Discussion also show the number of visible comments and replies at build time. You do not need to migrate or relabel old posts.
 
 ### Format a write-up
