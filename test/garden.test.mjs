@@ -351,7 +351,7 @@ describe("Garden Discussion fixture build (task 0026)", () => {
     assert.ok(sitemap.includes("<loc>" + site + canopyPath + "</loc><lastmod>2026-10-18</lastmod>"));
     const index = built.read("rd/index.html");
     for (const [id, title, child] of [
-      ["start", "Start here", canopyPath], ["topics", "Topics", "<h4>Field methods</h4>"],
+      ["start", "Start here", canopyPath], ["topics", "Topics", "<details><summary>Field methods</summary>"],
       ["types", "Entry types", "<h4>Field note</h4>"], ["recent", "Recently revised", canopyPath],
       ["questions", "Open questions", rainPath], ["trails", "Research trails", "<h4>Urban ecology</h4>"],
     ]) {
@@ -399,6 +399,16 @@ describe("Garden Discussion fixture build (task 0026)", () => {
     assert.equal((feed.match(/<entry>/g) ?? []).length, 2);
     assert.ok(feed.includes("<entry><id>" + site + canopyPath + "</id><title>Canopy &amp; Ground</title>"));
     assert.match(feed, /<updated>2026-10-18T00:00:00Z<\/updated>.*<published>2026-10-01T00:00:00Z<\/published>/);
+  });
+
+  test("The R&D reading column contains the results and the discovery column groups topics (task 0036)", () => {
+    const page = built.read("rd/index.html");
+    const reading = page.split('<div class="rd-reading">')[1].split('<div class="rd-discovery">')[0];
+    assert.ok(page.includes('<a class="rd-browse-link" href="#entries">Browse all R&amp;D writing</a>'));
+    assert.ok(reading.includes("data-garden-results") && reading.includes('id="recent"'));
+    const discovery = page.split('<div class="rd-discovery">')[1].split("</section>")[0];
+    assert.ok(discovery.includes("<details><summary>Field methods</summary>"));
+    assert.ok(discovery.includes(canopyPath));
   });
 
   test("Inline R&D search has one result per published article with tags and text through its final paragraph (task 0031)", () => {

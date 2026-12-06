@@ -474,24 +474,25 @@ export function gardenArticle(entry, all, companion, article, notes = entry.note
 
 export function gardenIndex(entries) {
   if (!entries.length) return "";
-  const groups = (values) => {
+  const groups = (values, expandable = false) => {
     const groups = new Map();
     for (const entry of entries) for (const value of values(entry)) {
       if (!groups.has(value)) groups.set(value, []);
       groups.get(value).push(entry);
     }
     return [...groups].sort(([a], [b]) => a.localeCompare(b, "en")).map(([name, items]) =>
+      expandable ? "<details><summary>" + h(name) + "</summary>" + list(items.map(entryLink)) + "</details>" :
       "<h4>" + h(name) + "</h4>" + list(items.map(entryLink))).join("");
   };
   const section = (id, name, items) => items ? '<section id="' + id + '"><h3>' + name + "</h3>" + items + "</section>" : "";
-  return '<details><summary>Browse the Garden by topic, type, or trail</summary>' +
+  const more =
     section("start", "Start here", list(entries.filter((e) => e.startingPoint).map(entryLink))) +
-    section("topics", "Topics", groups((e) => e.topics)) +
     section("types", "Entry types", groups((e) => [e.type])) +
     section("questions", "Open questions", list(entries.filter((e) => e.type === "Open question").map(entryLink))) +
     section("trails", "Research trails", groups((e) => e.trails)) +
-    section("library", "Reading library", list(entries.filter((e) => ["Bibliography", "Book annotation", "Literature review"].includes(e.type)).map(entryLink))) +
-    "</details>";
+    section("library", "Reading library", list(entries.filter((e) => ["Bibliography", "Book annotation", "Literature review"].includes(e.type)).map(entryLink)));
+  return section("topics", "Topics", groups((e) => e.topics, true)) +
+    (more ? "<details><summary>More ways to browse</summary>" + more + "</details>" : "");
 }
 
 export function rdSearchResults(entries, posts) {

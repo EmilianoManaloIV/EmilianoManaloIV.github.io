@@ -49,7 +49,7 @@ Studio Discord has an optional join icon, a Discord-only `share: discord` label,
 
 ## What I built
 
-R&D lists Garden entries and earlier articles together with their dates, reading times and Discussion comment counts. Garden cards preview the author’s summary, abstract or opening prose. Search covers the whole collection. Project authors can add listing text and a project URL through the Projects form.
+R&D lists Garden entries and earlier articles together with their dates, reading times and Discussion comment counts. Garden cards preview the author’s summary, abstract or opening prose. On wide screens search and topic browsing sit beside the collection. Project authors can add listing text and a project URL through the Projects form.
 
 Legacy R&D and Projects write-ups preserve code formatting, checklist states, tables,
 alerts, heading links, and footnotes from GitHub Discussions.
@@ -114,7 +114,7 @@ You need Node (24, as CI uses). Python is used only to serve the preview.
 ```bash
 node tools/build.mjs --offline                                # build _site/ without posts
 node tools/build.mjs --fixture test/fixtures/discussions.json # build with sample posts and comments
-node --test                                                   # 435 tests on the sample build, including one todo
+node --test                                                   # 436 tests on the sample build, including one todo
 py -m http.server 8000 --directory _site                      # preview at http://localhost:8000
 ```
 
