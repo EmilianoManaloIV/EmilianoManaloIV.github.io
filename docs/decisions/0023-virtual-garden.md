@@ -13,7 +13,7 @@ A Discussions-only garden would depend on GitHub for primary content. A framewor
 
 ## Decision
 
-Build static pages from an explicit repository publication folder and owner-authored Garden Discussions. Use the same JSON front matter and constrained Markdown in both. Build navigation, backlinks and exports from the resulting public set. Keep stable identities independent of the Discussion number and bind a social handoff to the published revision. Use Amodeus in the existing announcement channel without Garden role mentions. Garden sends require a dedicated rollout switch.
+Build static pages from an explicit repository publication folder and owner-authored Garden Discussions. Use the same JSON front matter and constrained Markdown in both. Build navigation, backlinks and exports from the resulting public set. Keep stable identities independent of the Discussion number and bind a social handoff to the published revision. Use Amodeus in the existing announcement channel with the existing R&D Updates role for social sharing when configured (task 0033). Discord-only sharing remains quiet. Garden sends require a dedicated rollout switch.
 
 ## Consequences
 

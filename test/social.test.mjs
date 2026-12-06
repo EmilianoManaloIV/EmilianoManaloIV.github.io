@@ -1721,25 +1721,57 @@ test("a summary-only manifest still previews copy and supplies the LinkedIn card
   ]);
 });
 
-test("Native R&D Garden entries preview and send once through Amodeus across transfer (task 0032)", async () => {
+function gardenDiscordFixture() {
   const post = {
     kind: "garden", gardenId: "canopy", slug: "canopy-fieldwork", gardenDiscussionSource: true,
     number: 201, title: "Canopy", summary: "Comparing plots.", text: "Comparing plots.",
     url: "https://emilianomanaloiv.github.io/garden/canopy-fieldwork/",
     updatedAt: "2026-12-03T00:00:00Z", revision: "a".repeat(64), discord: true,
   };
-  const label = (name) => ({ name });
-  const publish = label("garden: publish");
-  const sharing = [label("share: discord"), label("share: social")];
-  let current = {
+  const publish = { name: "garden: publish" };
+  const current = {
     number: 201, title: "Canopy", createdAt: post.updatedAt, updatedAt: post.updatedAt, category: { name: "R&D" },
     author: { login: "EmilianoManaloIV" },
     body: '---\n{"visibility":"published","id":"canopy","slug":"canopy-fieldwork","created":"2026-12-02","type":"Field note","stage":"Seed"}\n---\nField notes.',
-    labels: { nodes: [publish, ...sharing] },
+    labels: { nodes: [publish, optInLabel] },
   };
+  return { post, current, publish };
+}
+
+const gardenRoles = { rd: "1576832222222222222", project: "1576833333333333333" };
+const gardenDiscordEnv = { ...discordEnv, GARDEN_PUBLISH: "true", DISCORD_BOT_TOKEN: "mock-token",
+  DISCORD_PING_ROLES: JSON.stringify(gardenRoles) };
+
+test("A shared Garden entry previews while a Discord-only Project uses the live webhook without a bot token (task 0033)", async (t) => {
+  const garden = gardenDiscordFixture().post;
+  const { content, project } = optedInProject();
+  project.labels.nodes = [discordLabel];
+  const { post, page } = buildProject(t, content);
+  assert.equal(post.buffer, false);
+  const mock = mockDiscord({ post, page, current: project, headImage: livePhoto });
+  const settings = { ...discordEnv, GARDEN_PUBLISH: "false", DISCORD_PING_ROLES: JSON.stringify(gardenRoles) };
+  assert.equal(await publishDiscord([garden, post], settings, mock), true);
+  assert.deepEqual(mock.reports.filter(([entry]) => entry === garden).map(([, channel, status, preview]) =>
+    [channel, status, preview.text, preview.role]), [["discord", "preview", "Virtual Garden", "R&D Updates"]]);
+  assert.equal(mock.submissions.length, 1);
+  const { input } = mock.submissions[0];
+  assert.deepEqual(input.embeds.map(({ url }) => url), [post.url]);
+  assert.deepEqual(input.allowed_mentions, { parse: [] });
+  assert.equal(input.content, undefined);
+  assert.equal(mock.states.at(-1).discord.status, "accepted");
+  assert.equal(mock.states.at(-1).discord.discordId, discordMessage.id);
+});
+
+test("Discord-only Garden entries stay quiet with roles configured and send once across transfer (tasks 0032, 0033)", async () => {
+  const source = gardenDiscordFixture();
+  const post = { ...source.post, buffer: false };
+  let current = source.current;
+  const publish = source.publish;
+  const sharing = [discordLabel];
+  current.labels.nodes = [publish, ...sharing];
   const fixture = () => mockPublisher({ post, loadCurrent: () => current });
   const preview = fixture();
-  const settings = { ...discordEnv, GARDEN_PUBLISH: "true", DISCORD_BOT_TOKEN: "mock-token" };
+  const settings = gardenDiscordEnv;
   assert.equal(await publishDiscord([post], { ...settings, GARDEN_PUBLISH: "" }, preview), true);
   assert.equal(preview.calls.length, 0);
   assert.equal(preview.reports[0][3].text, "Virtual Garden");
@@ -1789,7 +1821,65 @@ test("Native R&D Garden entries preview and send once through Amodeus across tra
   current = { ...current, number: 202, labels: { nodes: sharing } };
   assert.equal(await publishDiscord([{ ...post, number: 202, gardenDiscussionSource: false }], settings, io), true);
   assert.equal(sent.length, 1);
+  assert.equal(mock.states.at(-1).discord.roleId, undefined);
   assert.ok(mock.calls.some(({ url }) => url.includes("/contents/garden-canopy.json")));
+});
+
+test("Shared Garden entries notify only R&D Updates through the installed Amodeus bot (task 0033)", async (t) => {
+  await t.test("preview names the R&D Updates role without a send", async () => {
+    const preview = mockPublisher();
+    await publishDiscord([gardenDiscordFixture().post], { ...gardenDiscordEnv, GARDEN_PUBLISH: "false" }, preview);
+    assert.equal(preview.calls.length, 0);
+    assert.equal(preview.reports[0][3].text, "Virtual Garden");
+    assert.equal(preview.reports[0][3].role, "R&D Updates");
+  });
+
+  for (const scenario of ["confirmed", "share revoked", "wrong role name", "wrong bot ID", "extra role in receipt"]) {
+    await t.test(scenario, async () => {
+      const { post, current, publish } = gardenDiscordFixture();
+      const mock = mockPublisher({ post, current });
+      const botId = scenario === "wrong bot ID" ? "1576831111111111111" : "1576862150499242056";
+      const messages = [];
+      const lookedUpRoles = [];
+      const fetch = async (url, options) => {
+        if (!url.startsWith("https://discord.com/")) return mock.fetch(url, options);
+        assert.equal(options.headers.Authorization, "Bot mock-token");
+        const path = new URL(url).pathname;
+        if (path === "/api/v10/users/@me") return Response.json({ id: botId, username: "Amodeus", bot: true });
+        if (path === "/api/v10/guilds/" + studio.guild_id + "/roles/" + gardenRoles.rd) {
+          lookedUpRoles.push(gardenRoles.rd);
+          if (scenario === "share revoked") current.labels.nodes = [publish, discordLabel];
+          return Response.json({ id: gardenRoles.rd, name: scenario === "wrong role name" ? "Project Updates" : "R&D Updates",
+            permissions: "0", mentionable: false });
+        }
+        if (path === "/api/v10/channels/" + studio.channel_id) {
+          return Response.json({ id: studio.channel_id, guild_id: studio.guild_id,
+            permission_overwrites: [{ id: botId, type: 1, allow: "150528", deny: "0" }] });
+        }
+        assert.equal(path, "/api/v10/channels/" + studio.channel_id + "/messages");
+        assert.equal(options.method, "POST");
+        messages.push(JSON.parse(options.body));
+        return Response.json({ ...discordMessage, author: { id: botId },
+          mention_roles: scenario === "extra role in receipt" ? [gardenRoles.rd, gardenRoles.project] : [gardenRoles.rd] });
+      };
+      const io = { ...mock, fetch };
+      await publishDiscord([post], gardenDiscordEnv, io);
+      if (scenario !== "wrong bot ID") assert.deepEqual(lookedUpRoles, [gardenRoles.rd]);
+      const receipt = mock.states.at(-1).discord;
+      if (["share revoked", "wrong role name", "wrong bot ID"].includes(scenario)) {
+        assert.equal(messages.length, 0);
+        assert.equal(receipt.status, "not_sent");
+        return;
+      }
+      assert.equal(receipt.status, scenario === "confirmed" ? "accepted" : "pending");
+      assert.equal(receipt.discordId, discordMessage.id);
+      if (scenario === "confirmed") assert.equal(receipt.roleId, gardenRoles.rd);
+      await publishDiscord([post], gardenDiscordEnv, io);
+      assert.equal(messages.length, 1);
+      assert.equal(messages[0].content, "<@&" + gardenRoles.rd + ">");
+      assert.deepEqual(messages[0].allowed_mentions, { parse: [], roles: [gardenRoles.rd] });
+    });
+  }
 });
 
 test("Native R&D Garden entries reach LinkedIn and X once while Instagram waits for a photo (task 0032)", async () => {
