@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-06 (round 57) · Classifying and finding projects (task 0038, ADR 0006)
+
+**Asked.** “Make sure to document for both R&D and Projects how to add more categories, types, etc.”
+
+**Added.** The Projects form offers an optional type, topics and skills. Topics and types open browsable project lists, and About counts each skill once per project. Both card surfaces use the description, then Abstract prose, then the opening prose. The owner’s manual covers publishing and extending both forms.
+
+**Changed after the review.** Preserve historical form interpretations and resolve GitHub heading links after the build removes form prompts. Fixtures exercise both cases.
+
+**Checked.** Offline 426 tests (423 passed, two skipped, one todo), fixture 451 (450 passed, one todo), live 461 (458 passed, two skipped, one todo). JavaScript totaled 20,902 bytes gzipped. The largest live page was 147 KB. The rendered project articles, numeric redirects, About skill list and announcement manifest matched the prior live-content build. Keyboard navigation reached a project with JavaScript disabled. Layout checks covered 320, 375, 800, 1280 and 1600 px in both themes and motion settings.
+
 ## 2026-12-05 (round 56, continued) · R&D permalinks (task 0037, ADR 0023)
 
 **Asked.** “Put Garden entries alongside the earlier articles directly under /rd/. Keep the old links working, including links to the abstract, and don’t resend any announcements.”

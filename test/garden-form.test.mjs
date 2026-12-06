@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { parseEntry } from "../tools/garden.mjs";
+import { GARDEN_TYPES, GARDEN_STAGES, parseEntry } from "../tools/garden.mjs";
 import { publishDiscord } from "../tools/publish-social.mjs";
 import { socialKind } from "../tools/social.mjs";
 
@@ -67,6 +67,7 @@ test("The R&D form offers every supported dropdown choice and selects the defaul
     assert.match(block, /^dropdown\s/);
     const options = [...block.matchAll(/^\s*- (.+)$/gm)].map((match) => match[1].trim());
     assert.deepEqual(options.toSorted(), expected.toSorted());
+    assert.deepEqual(options.toSorted(), [GARDEN_TYPES, GARDEN_STAGES][i].toSorted());
     const selected = Number(/^\s*default:\s*(\d+)\s*$/m.exec(block)?.[1] ?? 0);
     assert.equal(options[selected], ["Research note", "Seed"][i]);
     for (const option of options) {

@@ -8,7 +8,27 @@ body:
     id: description
     attributes:
       label: Project description
-      description: Optional plain-text sentence for the project card. Leave blank to use the opening paragraph.
+      description: Optional plain-text sentence for the project card. Leave blank to use prose from the Abstract or opening paragraph.
+  - type: dropdown
+    id: project-type
+    attributes:
+      label: Project type
+      description: Optionally classify the project for browsing.
+      options:
+        - Software tool
+        - Interactive artwork
+        - Technical experiment
+        - Game
+  - type: input
+    id: topics
+    attributes:
+      label: Topics
+      description: Optional topics for browsing, separated by commas.
+  - type: input
+    id: skills
+    attributes:
+      label: Skills used
+      description: Separate skills with commas. Leave blank to use the project's skill labels.
   - type: textarea
     id: writing
     attributes:

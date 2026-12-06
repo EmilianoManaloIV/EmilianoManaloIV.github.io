@@ -12,7 +12,7 @@ it so. These were back-filled from `CLAUDE.md` and ADRs 0001 to 0017 when the pr
 - **R-02** R&D is the reader entrance and authoring category for the Garden (R-18). Earlier R&D articles keep their existing pages, redirects, comments and editing behavior (ADRs 0005 and 0023).
 - **R-03** The owner adds a project the same way, in **Projects**: a card on the Projects page (and on the home
   page while it is one of the two newest), a page at `/projects/<number>-<title>/`, an optional link
-  button, and skills from `skill:` labels listed with counts on the About page (ADR 0006, 0019).
+  button, and optional type, topics and skills. About counts skills from the form or, when empty, existing `skill:` labels (ADRs 0006 and 0019).
 - **R-04** Posts and projects can carry short video clips that play muted and looped only while motion is
   on; HEVC recordings are refused with a build warning; comments never show video (ADR 0007).
 - **R-05** Visitors sign a guestbook (one pinned discussion, one comment per signature) with their GitHub

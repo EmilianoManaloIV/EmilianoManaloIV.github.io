@@ -834,6 +834,33 @@ function optedInProject() {
   return { content, project };
 }
 
+test("Classifying a previously shared project preserves its delivery identity and accepted channel receipts (task 0038)", async (t) => {
+  const content = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures/classified-projects.json"), "utf8"));
+  const current = content.discussions.find((project) => project.number === 901);
+  const original = { ...current,
+    body: current.body.replace(/### Project type[\s\S]*?(?=### Write-up)/, ""),
+    bodyHTML: current.bodyHTML.replace(/<h3 dir="auto">Project type[\s\S]*?(?=<h3 dir="auto">Write-up)/, ""),
+  };
+  const [before] = buildFixture(t, { ...content, discussions: [original] }).posts;
+  current.updatedAt = "2026-12-07T12:00:00Z";
+  const [after] = buildFixture(t, content).posts;
+  assert.equal(after.number, 901);
+  assert.equal(after.kind, "project");
+  assert.equal(after.url, before.url);
+  assert.equal(after.text, before.text);
+  assert.equal(after.summary, before.summary);
+  assert.notEqual(after.revision, before.revision);
+  const receipt = { status: "accepted", revision: before.revision, url: before.url };
+  const initialState = Object.fromEntries(["discord", "linkedin", "x", "instagram"].map((channel) => [channel, receipt]));
+  const mock = mockPublisher({ post: after, current, initialState });
+  assert.equal(await publishDiscord([after], discordEnv, mock), true);
+  assert.equal(await publishSocial([after], env, mock), true);
+  assert.deepEqual(mock.calls.map(({ method, url }) => [method, new URL(url).pathname]), [
+    ["GET", "/repos/" + REPO + "/contents/901.json"], ["GET", "/repos/" + REPO + "/contents/901.json"],
+  ]);
+  assert.deepEqual(mock.states, []);
+});
+
 function buildProject(t, content) {
   const { posts, out } = buildFixture(t, content);
   const post = posts.find(({ number }) => number === 24);

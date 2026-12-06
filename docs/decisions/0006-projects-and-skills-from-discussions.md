@@ -43,3 +43,7 @@ project. See ADR 0019.
 ## Category form amendment (task 0028)
 
 The native Projects form accepts an optional HTTPS URL and card description. The Write-up contains the article and media. Freeform projects keep the first-line Link convention. Labels remain authoritative for skills and sharing. [GitHub discussion forms](https://docs.github.com/en/discussions/managing-discussions-for-your-community/syntax-for-discussion-category-forms).
+
+## Amendment (task 0038)
+
+Use optional fields on the native Projects form for type, topics and skills. Free-text topics support discovery and the skill list contributes to About. A populated skill field supersedes legacy labels; an empty field preserves the previous workflow. Card excerpts prefer the description, then Abstract prose, then opening prose. GitHub-rendered Markdown and the explicit social sharing labels retain their roles. See the GitHub category form specification linked above.

@@ -166,29 +166,51 @@ function articleAttributes(name, attrs, inCode, targets) {
   if (name === "a" && attrs.get("href")?.startsWith("#")) {
     const back = attrs.has("data-footnote-backref");
     const kind = back || attrs.has("data-footnote-ref") ? "footnote" : "heading";
+    if (kind === "heading" && classes.includes("anchor")) extra += " data-article-permalink";
     extra += ` data-article-fragment-${kind}="${escapeHtml(fragmentKey(attrs.get("href").slice(1)))}"`;
     if (back) extra += ' aria-label="Back to footnote reference"';
   }
   return extra;
 }
 
-function articleStructure(html, targets) {
-  const headings = new Map();
+function headingKeys() {
+  const used = new Set();
   const nextSuffix = new Map();
-  html = html.replace(/<(h[1-6])>([\s\S]*?)<\/\1>/g, (_, tag, text) => {
+  return (text) => {
     const slug = decodeEntities(text.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, "\u00a0"))
       .normalize("NFC").trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}_ -]/gu, "").replace(/ /g, "-") || "heading";
     let suffix = nextSuffix.get(slug) ?? 0;
     let key = suffix ? slug + "-" + suffix : slug;
-    while (headings.has(key)) key = slug + "-" + ++suffix;
+    while (used.has(key)) key = slug + "-" + ++suffix;
     nextSuffix.set(slug, suffix + 1);
+    used.add(key);
+    return key;
+  };
+}
+
+function articleStructure(html, targets, headingPrefix) {
+  const headings = new Map();
+  const permalinks = new Map();
+  const localKey = headingKeys();
+  const sourceKey = headingPrefix ? headingKeys() : null;
+  // Bare GitHub headings use the order of the entire form, including headings
+  // rendered from answers. Local IDs keep their published numbering (task 0038).
+  if (sourceKey) {
+    for (const [, , text] of sanitize(headingPrefix).matchAll(/<(h[1-6])>([\s\S]*?)<\/\1>/g)) sourceKey(text);
+  }
+  const headingWithPermalink = /<(h[1-6])>([\s\S]*?)<\/\1>(\s*<a\b[^>]* data-article-permalink data-article-fragment-heading="([^"]*)"[^>]*>)?/g;
+  html = html.replace(headingWithPermalink, (_, tag, text, anchor, fragment) => {
+    const key = localKey(text);
     const id = "markdown-heading-" + key;
-    headings.set(key, id);
-    return `<${tag} id="${id}">${text}</${tag}>`;
+    headings.set(sourceKey ? sourceKey(text) : key, id);
+    if (anchor) permalinks.set(decodeEntities(fragment), id);
+    return `<${tag} id="${id}">${text}</${tag}>` + (anchor ?? "");
   });
-  html = html.replace(/<a\b[^>]*>/g, (tag) => tag.replace(/\sdata-article-fragment-(heading|footnote)="([^"]*)"/, (_, kind, value) => {
+  html = html.replace(/<a\b[^>]*>/g, (tag) => tag.replace(/(?: data-article-permalink)? data-article-fragment-(heading|footnote)="([^"]*)"/, (_, kind, value) => {
     const key = decodeEntities(value);
-    const id = kind === "footnote" ? targets.get(key.toLowerCase()) : headings.get(key) ?? headings.get(key.replace(/^user-content-/, ""));
+    const original = key.replace(/^user-content-/, "");
+    const id = kind === "footnote" ? targets.get(key.toLowerCase()) :
+      permalinks.get(key) ?? permalinks.get(original) ?? headings.get(key) ?? headings.get(original);
     return id && !/\shref="/.test(tag) ? ` href="#${id}"` : "";
   }));
   return html.replace(/<table>[\s\S]*?<\/table>/g, (table) =>
@@ -199,7 +221,7 @@ function articleStructure(html, targets) {
 // frames, styles, event handlers, javascript:/data: URLs, comments, and unfinished
 // tags. Headings move down `shift` levels so the page's own headings stay on top.
 // `ugc` marks visitor-written content (comments, guestbook).
-export function sanitize(html, { shift = 1, ugc = false, article = false } = {}) {
+export function sanitize(html, { shift = 1, ugc = false, article = false, headingPrefix = "" } = {}) {
   const targets = article && !ugc ? new Map() : null;
   const input = String(html ?? "").slice(0, MAX_INPUT);
   const open = [];
@@ -282,7 +304,7 @@ export function sanitize(html, { shift = 1, ugc = false, article = false } = {})
   while (open.length) out += `</${pop()}>`;
   // A visitor's video leaves GitHub's box behind with only the file name in it; a
   // disclosure with nothing to disclose is dropped, so no dead control remains.
-  if (targets) return articleStructure(out, targets);
+  if (targets) return articleStructure(out, targets, headingPrefix);
   return ugc ? out.replace(/<details>\s*<summary>(?:(?!<\/?(?:summary|details)\b)[\s\S])*<\/summary>\s*<\/details>/g, "") : out;
 }
 
@@ -691,6 +713,26 @@ export function projectCard(project, index) {
 }
 
 export const projectSkillTags = (skills) => tagList(skills);
+
+// Compact disclosures link directly to the projects, including without JS (task 0038).
+export function projectBrowse(projects) {
+  function browse(title, labels) {
+    const groups = new Map();
+    for (const project of projects) {
+      for (const label of labels(project)) {
+        const key = label.toLowerCase();
+        if (!groups.has(key)) groups.set(key, { label, links: [] });
+        groups.get(key).links.push(`<li><a href="${project.path}">${escapeHtml(project.title)}</a></li>`);
+      }
+    }
+    if (!groups.size) return "";
+    const rows = [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, "en")).map(({ label, links }) =>
+      `<details><summary>${escapeHtml(label)}</summary><ul>${links.join("")}</ul></details>`);
+    return `<details><summary>${title}</summary>${rows.join("")}</details>`;
+  }
+  const groups = browse("Browse by topic", (p) => p.topics) + browse("Browse by type", (p) => p.type ? [p.type] : []);
+  return groups ? `<nav class="project-browse" aria-label="Browse projects">${groups}</nav>` : "";
+}
 
 // Every skill across projects, most used first, each with the projects that use it.
 export function skillsList(projects) {

@@ -2171,13 +2171,19 @@ html:not(.js) .model {
   gap: var(--space-4);
 }
 
-.rd-discovery summary {
+.rd-discovery summary, .project-browse summary {
   cursor: pointer;
   padding-block: var(--space-2);
 }
 
 .rd-discovery #topics details {
   border-bottom: 1px solid var(--color-rule);
+}
+
+.project-browse details details {
+  margin-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--color-rule);
 }
 
 .rd-discovery ul, .rd-reading [data-garden-results] {

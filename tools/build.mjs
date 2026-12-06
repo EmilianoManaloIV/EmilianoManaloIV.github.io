@@ -454,17 +454,16 @@ async function build() {
   if (!offline && discussions.length && !posts.length && !discussions.some(r.isRdGarden)) warn("found discussions but no R&D entries; check the category name and author");
 
   // Projects (ADR 0006): rendered like posts, then listed on the home page, with
-  // their "skill:" labels collected into the About page's skills.
+  // each project's skills collected into the About page's skills.
   const projectTemplate = readFileSync(join(root, "templates", "project.html"), "utf8");
   const projects = [];
   for (const d of discussions.filter(r.isProject)) {
     const path = r.projectPath(d);
     const dir = join(out, path);
     const comments = d.comments?.nodes ?? [];
-    const { link, body, richBody, summary } = discussionArticle(d, true);
+    const { link, body, richBody, summary, type, topics, skills } = discussionArticle(d, true);
     const thread = r.renderComments(comments);
     const media = await downloadMedia(body + thread, dir, fixtureMedia);
-    const skills = r.skillsOf(d);
     // The card shows the first image; a clip only when there is none, since the home
     // page is where visitors land on conference Wi-Fi (ADR 0007).
     const first = media.get(r.imageSources(body)[0]) ?? media.get(r.videoSources(body)[0]);
@@ -474,6 +473,8 @@ async function build() {
       path,
       link,
       skills,
+      type,
+      topics,
       summary,
       minutes: r.readingMinutes(body),
       media: first ? { src: `${path}${first.file}`, width: first.width, height: first.height, clip: first.clip } : null,
@@ -503,6 +504,7 @@ async function build() {
   // The Projects page lists them all; its tesseract is FIG. 02.1, so cards start at 02.2 (ADR 0019).
   const listFile = join(out, "projects", "index.html");
   let list = r.insertAt(readFileSync(listFile, "utf8"), "<!-- PROJECTS -->", projects.map((p, i) => r.projectCard(p, i + 1)).join("\n        "));
+  list = r.insertAt(list, "<!-- PROJECT BROWSE -->", r.projectBrowse(projects));
   if (projects.length) list = list.replace(noProjects, "");
   write(listFile, list);
   // The home page previews the two newest, and links to the rest only when there are any.

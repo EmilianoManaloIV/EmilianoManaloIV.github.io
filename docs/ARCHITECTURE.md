@@ -71,3 +71,5 @@ Garden rendering selects card excerpts from authored metadata or rendered prose.
 The R&D index uses a responsive grid with search results and article listings in the reading column. A separate discovery column contains native topic disclosures and the feed (task 0036).
 
 R&D entry permalinks use the verified Discussion number and title or the file-only slug (task 0037, ADR 0023). The build copies the complete article directory to its historical Garden address. The canonical and compatibility Atom feeds share entry IDs and point to the same R&D articles.
+
+Project forms separate classification and skills from GitHub-rendered writing. The build renders topic and type groups on Projects and uses the same resolved skills for cards, detail pages and About counts (task 0038).
