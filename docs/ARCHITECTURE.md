@@ -65,3 +65,5 @@ R&D now uses the Garden form. The creation timestamp and the former article form
 The R&D build uses gardenIndex and rdSearchResults in tools/garden.mjs to embed browsing and a combined public text index. js/gardensearch.js filters the results locally (task 0031).
 
 The R&D build combines legacy article cards and Garden entries by editorial date for the listing. Each source keeps its own renderer, permanent address and delivery identity (task 0034).
+
+Garden rendering selects card excerpts from authored metadata or rendered prose. The build passes the result to the R&D card only (task 0035).

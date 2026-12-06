@@ -1,5 +1,5 @@
 // Public Garden model and Markdown rendering (task 0026, ADR 0023).
-import { escapeHtml as h, isRdGarden, readingDetails, OWNER } from "./render.mjs";
+import { escapeHtml as h, isRdGarden, decodeEntities, shortSummary, readingDetails, OWNER } from "./render.mjs";
 
 export const PUBLISH_GARDEN = "garden: publish";
 export const hasGardenLabel = (d) => d.labels?.nodes?.some(({ name }) => name === PUBLISH_GARDEN);
@@ -210,6 +210,15 @@ function highlight(code, language) {
   return html + h(code.slice(end));
 }
 
+// Input is the inline HTML produced by the Garden renderer, already escaped once.
+const inlineText = (html) => decodeEntities(html.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+
+function paragraphExcerpt(html) {
+  const text = html.replace(/<sup\b[^>]*>[\s\S]*?<\/sup>/g, "");
+  if (!inlineText(text.replace(/<code>[\s\S]*?<\/code>/g, ""))) return "";
+  return shortSummary(inlineText(text));
+}
+
 function renderEntry(entry, compiled, lookup, warn) {
   const edges = new Set();
   const uses = new Map();
@@ -302,6 +311,10 @@ function renderEntry(entry, compiled, lookup, warn) {
     return html + h(value.slice(end));
   };
 
+  // Capture card prose as blocks are rendered, without treating notes or code as paragraphs.
+  let firstProse = "";
+  let abstractProse = "";
+  let abstractLevel = 0;
   const output = [];
   const blocks = compiled.blocks;
   const marker = /^(?:([-*])|(\d+)\.)\s+(.+)$/;
@@ -310,7 +323,10 @@ function renderEntry(entry, compiled, lookup, warn) {
     const { line, anchor, level, title } = blocks[i];
     if (!line.trim()) continue;
     if (anchor) {
-      output.push('<h' + level + ' id="' + anchor + '">' + format(title) + '</h' + level + '>');
+      const label = format(title);
+      if (inlineText(label).toLowerCase() === "abstract") abstractLevel = level;
+      else if (level <= abstractLevel) abstractLevel = 0;
+      output.push('<h' + level + ' id="' + anchor + '">' + label + '</h' + level + '>');
     } else if (fence.test(line)) {
       const [ , delimiter, language] = fence.exec(line);
       const code = [];
@@ -344,7 +360,13 @@ function renderEntry(entry, compiled, lookup, warn) {
       while (i + 1 < blocks.length && blocks[i + 1].line.trim() && !blocks[i + 1].anchor && !special(blocks[i + 1].line)) {
         para.push(blocks[++i].line.trim());
       }
-      output.push("<p>" + format(para.join(" ")) + "</p>");
+      const paragraph = format(para.join(" "));
+      if (!entry.summary && (!firstProse || (abstractLevel && !abstractProse))) {
+        const excerpt = paragraphExcerpt(paragraph);
+        firstProse ||= excerpt;
+        if (abstractLevel) abstractProse ||= excerpt;
+      }
+      output.push("<p>" + paragraph + "</p>");
     }
   }
   const article = output.join("\n");
@@ -402,7 +424,7 @@ function renderEntry(entry, compiled, lookup, warn) {
     } else text.push(line);
   }
   flush();
-  return { article, notes, related, references, citations, edges, publicBody: exportLines.join("\n") };
+  return { article, notes, related, references, citations, edges, cardSummary: entry.summary || abstractProse || firstProse, publicBody: exportLines.join("\n") };
 }
 
 export function renderGarden(entries, warn) {

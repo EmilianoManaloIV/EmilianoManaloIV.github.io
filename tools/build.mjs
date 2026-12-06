@@ -489,7 +489,7 @@ async function build() {
   const indexFile = join(out, "rd", "index.html");
   const gardenEntries = await buildGarden(template, discussions, fixtureMedia, articlePreviews, socialPosts);
   // One listing preserves the original article URLs and the authored Garden revision dates (task 0034).
-  const collection = [...posts, ...gardenEntries.map((entry) => ({ ...entry, createdAt: entry.created }))];
+  const collection = [...posts, ...gardenEntries.map((entry) => ({ ...entry, createdAt: entry.created, summary: entry.cardSummary }))];
   const orderDate = (item) => item.revised ?? r.isoDate(item.createdAt);
   collection.sort((a, b) => orderDate(b).localeCompare(orderDate(a)) || b.createdAt.localeCompare(a.createdAt) || a.path.localeCompare(b.path));
   const rdIndex = r.insertAt(readFileSync(indexFile, "utf8"), "<!-- POSTS -->", collection.map(r.postCard).join("\n          "));

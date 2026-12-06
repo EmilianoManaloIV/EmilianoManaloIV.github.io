@@ -62,6 +62,61 @@ function assertNoPrivateOutput(build, markers) {
   assert.doesNotMatch(JSON.stringify(build.manifest), markers, "social manifest");
 }
 
+test("Garden cards prefer authored summaries, then Abstract prose, then opening prose (task 0035)", async (t) => {
+  const abstractBody = "Opening context.\n\n## aBsTrAcT {#overview}\n\n" +
+    "Compare **readings** < 5 & record differences.\n\nAnother abstract paragraph.\n\n## Results\n\nFull results.";
+  const nonProse = [
+    "> Quoted observation.", "~~~txt\nFenced example.\n~~~", "- A list item.",
+    "![Chart caption](https://github.com/user-attachments/assets/chart.png)",
+    "::: Sidenote\nEditorial aside.\n:::", "[^source]: Footnote text.",
+  ].join("\n\n");
+  const cases = [
+    { id: "authored", summary: "Author's <summary> & scope.", body: abstractBody,
+      expected: "Author&#39;s &lt;summary&gt; &amp; scope." },
+    { id: "abstract", body: abstractBody, expected: "Compare readings &lt; 5 &amp; record differences." },
+    { id: "abstract-blocks", body: "Before the abstract.\n\n## Abstract\n\n" + nonProse +
+      "\n\nFirst abstract prose.\n\nSecond abstract prose.", expected: "First abstract prose." },
+    { id: "empty-abstract", body: "Use the opening paragraph.\n\n## Abstract\n\n> Only a quotation.\n\n## Results\n\nOutside the abstract.",
+      expected: "Use the opening paragraph." },
+    { id: "prose", body: "# Field work\n\n" + nonProse + "\n\nFirst normal paragraph.\n\nLater paragraph.",
+      expected: "First normal paragraph." },
+    { id: "literal-entity", body: "Use &lt; to encode <.", expected: "Use &amp;lt; to encode &lt;." },
+    { id: "inline-code", body: "`standalone()`\n\nCall `measure()` before recording the result.",
+      expected: "Call measure() before recording the result." },
+    { id: "long", body: "sample ".repeat(24) + "tail.", expected: "sample ".repeat(22).trimEnd() + "…" },
+    { id: "exact-limit", body: "A".repeat(159) + ".", expected: "A".repeat(159) + "." },
+  ];
+  const submissions = cases.map(({ id, summary, body }, index) => ({
+    ...canopy, number: 701 + index, title: id, labels: { nodes: [{ name: "garden: publish" }, { name: "share: social" }] },
+    body: markdown({ id, title: id, summary }, body),
+  }));
+  const built = build((cleanup) => t.after(cleanup), ["--fixture", "excerpts.json"], {
+    "excerpts.json": JSON.stringify({ categories: ["R&D"], discussions: submissions, media: {} }),
+  });
+  const listing = built.read("rd/index.html");
+  const cards = [...listing.matchAll(/<li class="post-card">([\s\S]*?)<\/li>/g)].map(([, card]) => card);
+  assert.equal(cards.length, cases.length);
+  for (const { id, summary, expected } of cases) {
+    await t.test(id, () => {
+      const path = "/garden/" + id + "/";
+      const card = cards.find((item) => item.includes('href="' + path + '"'));
+      assert.ok(card, "Missing collection card for " + id);
+      assert.equal(card.match(/<\/h3>\s*<p>([\s\S]*?)<\/p>/)?.[1], expected);
+      const article = built.read(path + "index.html");
+      const frontMatter = JSON.parse(built.read(path + "entry.md").split(/^---\r?$/m)[1]);
+      assert.equal(frontMatter.summary, summary);
+      assert.equal(article.includes('class="garden-summary"'), Boolean(summary));
+      assert.ok(article.includes('<meta name="description" content="' + (summary ? expected : "Field note") + '">'));
+      const post = built.manifest.find((item) => item.url === site + path);
+      assert.equal(post?.summary, summary ?? "");
+      if (id === "abstract" || id === "authored") {
+        assert.equal(post.text, "Opening context.\n\naBsTrAcT\n\nCompare readings < 5 & record differences." +
+          "\n\nAnother abstract paragraph.\n\nResults\n\nFull results.");
+      }
+    });
+  }
+});
+
 test("R&D publication, discovery and sharing use the Discussion creation date across withdrawal (task 0030)", (t) => {
   const cutoff = "2026-12-03T00:00:00Z";
   const publish = "garden: publish";

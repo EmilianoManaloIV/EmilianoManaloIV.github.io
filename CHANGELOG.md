@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-05 (round 55) · Preview Garden writing on R&D cards (task 0035, ADR 0023)
+
+**Asked.** “Use the summary if I provide one, then the first paragraph of the abstract, then the first prose paragraph.”
+
+**Changed.** Garden cards can draw their excerpt directly from the writing. The case study previews its Abstract. The article, Markdown download and social publishing handoff remain identical in the before-and-after live-content builds.
+
+**Changed after the review.** Preserved literal entity notation and skipped standalone inline code while keeping code embedded in a sentence.
+
+**Checked.** Built-card regressions cover precedence, section boundaries, non-prose, escaping, excerpt length and authored metadata. Offline ran 410 tests (407 passed, two skipped, one todo), fixture 435 (434 passed, one todo), and live 440 (437 passed, two skipped, one todo). Gzipped JavaScript totaled 20,902 bytes and the largest live page was 147 KB. Five browser widths from 320 to 1600 px passed in both themes and motion settings. No announcements were sent.
+
 ## 2026-12-05 (round 54) · One collection of R&D writing (task 0034, ADR 0023)
 
 **Asked.** “Keep their original links, comments, and formatting, and don’t resend any announcements.”
