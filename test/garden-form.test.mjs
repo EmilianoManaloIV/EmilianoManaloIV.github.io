@@ -25,14 +25,14 @@ function discussion(number, body, tags = [publish]) {
     labels: { nodes: tags.map((name) => ({ name })) } };
 }
 
-test("Omitted and unanswered metadata use the Garden defaults and renames keep the address (task 0027)", () => {
+test("Omitted and unanswered metadata use the Garden defaults and renames keep the Garden identity (task 0027)", () => {
   for (const value of [undefined, "", "_No response_"]) {
     const body = form([value, value, value, value, writing]).replaceAll("\n", "\r\n");
     const d = discussion(301, body);
-    for (const title of [d.title, "Renamed"]) {
+    for (const [title, path] of [[d.title, "/rd/301-form-entry-301/"], ["Renamed", "/rd/301-renamed/"]]) {
       const entry = parseEntry(body, { ...d, title });
       assert.deepEqual([entry.id, entry.slug, entry.path, entry.title, entry.created],
-        ["discussion-301", "discussion-301", "/garden/discussion-301/", title, "2026-12-03"]);
+        ["discussion-301", "discussion-301", path, title, "2026-12-03"]);
       assert.deepEqual([entry.type, entry.stage, entry.topics, entry.references, entry.body],
         ["Research note", "Seed", [], [], writing]);
     }
@@ -103,10 +103,10 @@ test("Published forms render linked writing, export portable Markdown and share 
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const read = (path) => readFileSync(join(temp, "_site", path), "utf8");
-  const path = "garden/discussion-301/";
+  const path = "rd/301-form-entry-301/";
   const article = read(path + "index.html");
   for (const part of ["<h1>Form entry 301</h1>", "Field note · Developing", "Ecology, Methods",
-    'href="/garden/rain-log/#section-baseline"', 'id="section-topics"', 'href="#garden-cite-id-study"',
+    'href="/rd/202-rain-log/#section-baseline"', 'id="section-topics"', 'href="#garden-cite-id-study"',
     'href="https://doi.org/10.1234/field"', 'href="https://example.org/field"', 'href="/' + path + 'entry.md"',
     '/discussions/301">Discuss this entry']) assert.ok(article.includes(part), part);
   const entry = parseEntry(read(path + "entry.md"));
@@ -136,7 +136,7 @@ test("Published forms render linked writing, export portable Markdown and share 
   });
   await t.test("Submitting the R&D form with its default labels publishes the entry without a social handoff (task 0029)", () => {
     assert.deepEqual(defaultLabels, [publish]);
-    assert.match(read("garden/discussion-302/index.html"), /<h1>Form entry 302<\/h1>/);
+    assert.match(read("rd/302-form-entry-302/index.html"), /<h1>Form entry 302<\/h1>/);
     assert.equal(manifest.some((post) => post.number === 302), false);
   });
   assert.deepEqual(manifest.map((post) => [post.number, post.kind, post.gardenId, post.slug, post.gardenDiscussionSource,

@@ -26,6 +26,8 @@ const allPages = list(site).filter((f) => f.endsWith(".html")).sort();
 const isRedirect = (file) => /http-equiv="refresh"/.test(read(file));
 const pages = allPages.filter((p) => !isRedirect(p));
 const redirects = allPages.filter(isRedirect);
+// Garden bookmarks serve a full copy so old fragment links work without scripts (task 0037).
+const canonicalPages = pages.filter((p) => !p.startsWith("garden/"));
 
 // Strip comments so commented-out examples are not checked.
 const strip = (text) => text.replace(/<!--[\s\S]*?-->/g, "");
@@ -208,10 +210,14 @@ test("redirect pages point at an existing page or section, need no JavaScript, a
 });
 
 test("pages have unique titles and canonical URLs", () => {
-  const titles = pages.map((p) => html(p).match(/<title>([^<]+)<\/title>/)[1]);
-  const canonicals = pages.map((p) => attrs(html(p).match(/<link rel="canonical"[^>]*>/)[0], "href")[0]);
+  const titles = canonicalPages.map((p) => html(p).match(/<title>([^<]+)<\/title>/)[1]);
+  const canonicals = canonicalPages.map((p) => attrs(html(p).match(/<link rel="canonical"[^>]*>/)[0], "href")[0]);
   assert.equal(new Set(titles).size, titles.length, "duplicate title");
   assert.equal(new Set(canonicals).size, canonicals.length, "duplicate canonical");
+  for (const p of pages.filter((p) => p.startsWith("garden/"))) {
+    const canonical = attrs(html(p).match(/<link rel="canonical"[^>]*>/)[0], "href")[0];
+    assert.ok(canonical.startsWith(SITE + "/rd/") && canonicals.includes(canonical), p);
+  }
 });
 
 // ADR 0004: no templating tool for the chrome, so header and footer must stay identical.
@@ -298,8 +304,12 @@ test("R&D: every post is listed on the index, dated, and linked to its discussio
     const path = `/${post.replace(/index\.html$/, "")}`;
     assert.match(index, new RegExp(`href="${path}"`), `${path} is not listed on rd/index.html`);
     const text = html(post);
-    assert.match(text, /<time datetime="\d{4}-\d{2}-\d{2}">/, `${path}: needs a <time datetime>`);
-    assert.match(text, /href="https:\/\/github\.com\/EmilianoManaloIV\/EmilianoManaloIV\.github\.io\/discussions\/\d+"/, `${path}: needs its Discussions thread`);
+    if (text.includes('<article class="section post garden">')) {
+      assert.match(text, /<p class="note">Created \d{4}-\d{2}-\d{2}/, `${path}: needs the Garden creation date`);
+    } else {
+      assert.match(text, /<time datetime="\d{4}-\d{2}-\d{2}">/, `${path}: needs a <time datetime>`);
+    }
+    if (/^\/rd\/\d+-/.test(path)) assert.match(text, /href="https:\/\/github\.com\/EmilianoManaloIV\/EmilianoManaloIV\.github\.io\/discussions\/\d+"/, `${path}: needs its Discussions thread`);
     assert.equal((text.match(/<h1\b/g) ?? []).length, 1, `${path}: the title must be the only h1`);
   }
 });
@@ -1244,7 +1254,7 @@ test("the QR card page shows the generated code, and the code encodes the site's
 test("the sitemap lists exactly the real pages, and robots points at it", () => {
   const xml = read("sitemap.xml");
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  const expected = pages
+  const expected = canonicalPages
     .filter((p) => p.endsWith(".html") && p !== "404.html")
     .map((p) => `${SITE}/${p.split(sep).join("/").replace(/index\.html$/, "")}`)
     .sort();

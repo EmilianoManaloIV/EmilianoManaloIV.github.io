@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-05 (round 56, continued) · R&D permalinks (task 0037, ADR 0023)
+
+**Asked.** “Put Garden entries alongside the earlier articles directly under /rd/. Keep the old links working, including links to the abstract, and don’t resend any announcements.”
+
+**Changed.** The build emits canonical R&D entries and a new feed endpoint. Historical Garden HTML, anchors, downloads, assets, and feed identities remain usable. A Discussion-backed entry gets its full numbered title URL and a numeric shortcut. File-only entries use their stable slugs. The publisher keeps existing delivery keys.
+
+**Changed after the review.** Resolve stale numbered links by Discussion identity in both article HTML and exported Markdown. A withdrawn target becomes plain text. References to older R&D articles use their real published routes.
+
+**Checked.** Offline 419 tests (416 passed, two skips, one todo), fixture 444 (443 passed, one todo), and live 454 (451 passed, two skips, one todo). JavaScript totaled 20,902 bytes gzipped and the largest live page was 147 KB. The integrated live-content build preserved ten previous HTML addresses and 41 IDs in R&D and Garden. Both Abstract links opened with scripts disabled. Four announcement candidates retained their body and permanent identity. Mocked tests covered accepted receipts and Instagram’s missing-photo hold. No announcements were sent.
+
 ## 2026-12-05 (round 56) · Use the R&D directory width for discovery (task 0036, ADR 0023)
 
 **Asked.** “Go ahead with the wider R&D layout.”

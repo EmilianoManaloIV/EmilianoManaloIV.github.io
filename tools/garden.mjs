@@ -1,9 +1,10 @@
 // Public Garden model and Markdown rendering (task 0026, ADR 0023).
-import { escapeHtml as h, isRdGarden, decodeEntities, shortSummary, readingDetails, OWNER } from "./render.mjs";
+import { escapeHtml as h, isRdGarden, decodeEntities, shortSummary, readingDetails, gardenDiscussionPath, OWNER } from "./render.mjs";
 
 export const PUBLISH_GARDEN = "garden: publish";
 export const hasGardenLabel = (d) => d.labels?.nodes?.some(({ name }) => name === PUBLISH_GARDEN);
 export const gardenPath = (slug) => "/garden/" + slug + "/";
+const filePath = (slug) => "/rd/" + slug + "/";
 const key = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const validKey = (s) => typeof s === "string" && s.length <= 80 && key.test(s);
 const validText = (s) => typeof s === "string" && s.trim() !== "";
@@ -104,7 +105,10 @@ export function parseEntry(source, discussion) {
     ["reason", "evidence", "assumption", "withdrawn"].every((field) => item[field] === undefined || validText(item[field])));
   if (m.demo !== undefined && m.demo !== "cube-projection") throw new Error("unknown Garden demonstration");
   if (m.discussion !== undefined && (!Number.isSafeInteger(m.discussion) || m.discussion < 1)) throw new Error("invalid discussion number");
-  return { id, slug, title, created, revised, type, stage, path: gardenPath(slug), body: body.trim(),
+  if (discussion && (!Number.isSafeInteger(discussion.number) || discussion.number < 1 || !validText(discussion.title))) {
+    throw new Error("invalid Discussion number or title");
+  }
+  return { id, slug, title, created, revised, type, stage, path: discussion ? gardenDiscussionPath(discussion) : filePath(slug), body: body.trim(),
     summary: m.summary ?? "", epistemic: m.epistemic, ai: m.ai, topics: labels("topics"), trails: labels("trails"),
     demo: m.demo, startingPoint: m.startingPoint === true, related: pick(related, ["id", "relation"]),
     references: pick(references, ["id", "title", "url", "doi", "author", "publication", "date", "pages"]),
@@ -131,13 +135,20 @@ export function collectEntries(files, discussions, warn) {
     slugs.add(entry.slug);
   };
   for (const [file, source] of files) {
-    try { insert(parseEntry(source)); } catch (error) { throw new Error(file + ": " + error.message); }
+    try {
+      const entry = parseEntry(source);
+      entry.companion = discussions.find((d) => d.number === entry.discussion && companionMatches(d, entry));
+      if (entry.companion) entry.path = gardenDiscussionPath(entry.companion);
+      else if (/^\d+(?:-|$)/.test(entry.slug)) throw new Error("file slug collides with the numbered R&D URL namespace");
+      insert(entry);
+    } catch (error) { throw new Error(file + ": " + error.message); }
   }
   const proposed = [];
   for (const d of discussions.filter((d) => isRdGarden(d) && hasGardenLabel(d))) {
     try {
       const entry = parseEntry(d.body, d);
       if (entries.has(entry.id) && entries.get(entry.id).slug === entry.slug) continue;
+      entry.companion = d;
       proposed.push(entry);
     } catch (error) { warn("Garden discussion #" + d.number + ": " + error.message); }
   }
@@ -219,7 +230,7 @@ function paragraphExcerpt(html) {
   return shortSummary(inlineText(text));
 }
 
-function renderEntry(entry, compiled, lookup, warn) {
+function renderEntry(entry, compiled, lookup, routes, legacyArticles, warn) {
   const edges = new Set();
   const uses = new Map();
   const citations = new Map();
@@ -231,18 +242,26 @@ function renderEntry(entry, compiled, lookup, warn) {
     const site = "https://emilianomanaloiv.github.io";
     let parsed;
     try { parsed = new URL(url, site); } catch { return undefined; }
-    if (parsed.origin !== site || !parsed.pathname.startsWith("/garden/")) return undefined;
+    if (parsed.origin !== site) return undefined;
     const { pathname, search, hash } = parsed;
-    if (pathname === "/garden/feed.xml") return undefined;
+    const oldPath = pathname.startsWith("/garden/");
+    if (!oldPath && !pathname.startsWith("/rd/")) return undefined;
+    if (pathname === "/garden/feed.xml") return { href: "/rd/feed.xml" + search + hash };
     if (["/garden/", "/garden/index.html"].includes(pathname)) return { href: "/garden/" + hash };
     if (["/garden/search", "/garden/search/", "/garden/search/index.html"].includes(pathname)) {
       return { href: "/rd/#search" };
     }
-    const match = /^\/garden\/([a-z0-9-]+)(?:\/(index\.html|entry\.md)?)?$/.exec(pathname);
-    if (!match) return null;
+    const match = /^\/(?:garden|rd)\/([a-z0-9-]+)(?:\/(index\.html|entry\.md)?)?$/.exec(pathname);
+    if (!match) return oldPath ? null : undefined;
     const [, slug, page] = match;
-    const target = [...lookup.values()].find((item) => item.slug === slug);
+    const number = !oldPath && /^(\d+)(?:-|$)/.exec(slug)?.[1];
     const fragment = hash.slice(1);
+    const legacy = legacyArticles.get(number);
+    if (legacy) {
+      if (page === "entry.md" || (fragment && !legacy.anchors.has(fragment))) return null;
+      return { href: legacy.path + search + hash };
+    }
+    const target = routes.get(number ? filePath(number) : oldPath ? gardenPath(slug) : filePath(slug));
     if (!target || (fragment && (page === "entry.md" ||
         !(target.compiled.anchors.has(fragment) ||
           (fragment.startsWith("garden-note-") && target.compiled.notes.has(fragment.slice("garden-note-".length))) ||
@@ -393,7 +412,11 @@ function renderEntry(entry, compiled, lookup, warn) {
   const rewrite = (text) => text.replace(inlineToken, (raw, image, label, href) => {
     const internal = internalToken(raw);
     if (internal && !resolve(internal[1], internal[2])) return internal[3] ?? "Unavailable entry";
-    if (!image && href && directLink(href) === null) return label.replace(/\r?\n/g, " ");
+    if (!image && href) {
+      const target = directLink(href);
+      if (target === null) return label.replace(/\r?\n/g, " ");
+      if (target) return "[" + label + "](" + target.href + ")";
+    }
     return raw;
   });
   let code = null;
@@ -427,7 +450,7 @@ function renderEntry(entry, compiled, lookup, warn) {
   return { article, notes, related, references, citations, edges, cardSummary: entry.summary || abstractProse || firstProse, publicBody: exportLines.join("\n") };
 }
 
-export function renderGarden(entries, warn) {
+export function renderGarden(entries, warn, legacyArticles = new Map()) {
   const lookup = new Map();
   for (const entry of entries) {
     try { lookup.set(entry.id, { ...entry, compiled: compile(entry) }); }
@@ -437,7 +460,14 @@ export function renderGarden(entries, warn) {
       warn(message);
     }
   }
-  return [...lookup.values()].map((entry) => ({ ...entry, relatedMetadata: entry.related, ...renderEntry(entry, entry.compiled, lookup, warn) }));
+  const routes = new Map();
+  for (const entry of lookup.values()) {
+    routes.set(entry.path, entry);
+    routes.set(gardenPath(entry.slug), entry);
+    if (entry.fromDiscussion || entry.companion) routes.set(filePath(entry.discussion), entry);
+  }
+  return [...lookup.values()].map((entry) => ({ ...entry, relatedMetadata: entry.related,
+    ...renderEntry(entry, entry.compiled, lookup, routes, legacyArticles, warn) }));
 }
 
 const section = (name, contents) => contents ? "<section><h2>" + h(name) + "</h2>" + contents + "</section>" : "";
@@ -503,14 +533,14 @@ export function rdSearchResults(entries, posts) {
     posts.map((post) => row(post, [post.searchText])).join("") + "</ul>";
 }
 
-export function gardenFeed(entries, site) {
+export function gardenFeed(entries, site, feedPath = "/garden/feed.xml") {
   const base = site + "/garden/";
   const stamp = (s) => s + "T00:00:00Z";
   const updated = entries.map((e) => e.revised).sort().at(-1) ?? "1970-01-01";
   return '<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom"><id>' + base +
     '</id><title>Virtual Garden</title><author><name>Emiliano Panday Manalo IV</name></author><updated>' + stamp(updated) +
-    '</updated><link href="' + site + '/rd/#garden"/><link rel="self" href="' + base + 'feed.xml"/>' +
-    entries.map((e) => '<entry><id>' + site + e.path + '</id><title>' + h(e.title) + '</title><link href="' + site + e.path +
+    '</updated><link href="' + site + '/rd/#garden"/><link rel="self" href="' + site + feedPath + '"/>' +
+    entries.map((e) => '<entry><id>' + site + gardenPath(e.slug) + '</id><title>' + h(e.title) + '</title><link href="' + site + e.path +
       '"/><updated>' + stamp(e.revised) + '</updated><published>' + stamp(e.created) + '</published><summary>' +
       h(e.summary || e.type) + '</summary></entry>').join("") + '</feed>\n';
 }

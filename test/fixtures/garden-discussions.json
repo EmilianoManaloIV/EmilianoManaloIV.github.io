@@ -46,7 +46,7 @@
           }
         ]
       },
-      "body": "---\n{\n  \"id\": \"rain-log\",\n  \"demo\": \"cube-projection\",\n  \"visibility\": \"published\",\n  \"created\": \"2026-10-01\",\n  \"type\": \"Open question\",\n  \"stage\": \"Seed\"\n}\n---\n\n# Baseline\n\nRecord daily rainfall.\n\n[Browse field topics](/garden/#topics).\n"
+      "body": "---\n{\n  \"id\": \"rain-log\",\n  \"demo\": \"cube-projection\",\n  \"visibility\": \"published\",\n  \"created\": \"2026-10-01\",\n  \"type\": \"Open question\",\n  \"stage\": \"Seed\"\n}\n---\n\n# Baseline\n\nRecord daily rainfall.\n\n[Browse field topics](/garden/#topics). See the [survey citation](/garden/canopy-fieldwork/#garden-cite-id-plot-survey).\n"
     },
     {
       "number": 203,

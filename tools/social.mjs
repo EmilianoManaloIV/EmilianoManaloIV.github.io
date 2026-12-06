@@ -1,8 +1,6 @@
 import { readFileSync } from "node:fs";
 import { domainToASCII } from "node:url";
-import { articleImages, isPost, isProject, isRdGarden, plainText, postPath, projectPath } from "./render.mjs";
-
-import { gardenPath } from "./garden.mjs";
+import { articleImages, gardenDiscussionPath, isPost, isProject, isRdGarden, plainText, postPath, projectPath } from "./render.mjs";
 
 export const SOCIAL_LABEL = "share: social";
 export const DISCORD_LABEL = "share: discord";
@@ -18,7 +16,10 @@ export const PHOTO_LIMITS = { linkedin: 20, x: 4, instagram: 20 };
 export const COVER = "/assets/img/rd-social.jpg";
 export const coverImage = (site) => ({ url: site + COVER, alt: "R&D on Emiliano Panday Manalo IV's website" });
 export const socialKind = (discussion) => isProject(discussion) ? "project" : isPost(discussion) ? "rd" : isRdGarden(discussion) ? "garden" : null;
-export const socialPath = (post) => post.kind === "garden" ? gardenPath(post.slug) : post.kind === "project" ? projectPath(post) : postPath(post);
+export function socialPath(post) {
+  if (post.kind === "garden") return gardenDiscussionPath({ number: post.number, title: post.discussionTitle ?? post.title });
+  return post.kind === "project" ? projectPath(post) : postPath(post);
+}
 const hasSharingLabel = (discussion, label) =>
   !!socialKind(discussion) && discussion.labels?.nodes?.some(({ name }) => name === label);
 export const wantsSocial = (discussion) => hasSharingLabel(discussion, SOCIAL_LABEL);
@@ -61,6 +62,7 @@ export function socialCandidate(post, article, media, site) {
     ...(image && { image }),
     ...(project && { kind: "project" }),
     ...(garden && { kind: "garden", gardenId: post.gardenId, slug: post.slug, gardenDiscussionSource: post.gardenDiscussionSource }),
+    ...(garden && post.discussionTitle !== post.title && { discussionTitle: post.discussionTitle }),
     ...(Object.keys(images).length && { images }),
     ...(Object.keys(galleries).length && { galleries }),
     ...(linkedinGallery && { linkedinGallery }),

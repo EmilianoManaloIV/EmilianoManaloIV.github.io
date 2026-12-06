@@ -69,3 +69,5 @@ The R&D build combines legacy article cards and Garden entries by editorial date
 Garden rendering selects card excerpts from authored metadata or rendered prose. The build passes the result to the R&D card only (task 0035).
 
 The R&D index uses a responsive grid with search results and article listings in the reading column. A separate discovery column contains native topic disclosures and the feed (task 0036).
+
+R&D entry permalinks use the verified Discussion number and title or the file-only slug (task 0037, ADR 0023). The build copies the complete article directory to its historical Garden address. The canonical and compatibility Atom feeds share entry IDs and point to the same R&D articles.

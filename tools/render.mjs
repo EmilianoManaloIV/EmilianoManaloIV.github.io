@@ -16,20 +16,28 @@ export function escapeHtml(text) {
 
 // "R&D: Learning Shaders!" -> "r-and-d-learning-shaders". Accents fold to ASCII;
 // anything else non-alphanumeric becomes a single dash.
-export function slugify(title) {
+function titleWords(title) {
   const slug = String(title)
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60)
-    .replace(/-+$/, "");
+    .replace(/^-+|-+$/g, "");
   return slug || "post";
 }
 
+export const slugify = (title) => titleWords(title).slice(0, 60).replace(/-+$/, "");
 export const postPath = (discussion) => `/rd/${discussion.number}-${slugify(discussion.title)}/`;
+
+// New Garden addresses keep whole words within one 255-byte filesystem component (task 0037).
+export function gardenDiscussionPath({ number, title }) {
+  const words = titleWords(title);
+  const limit = 255 - String(number).length - 1;
+  const end = words.length <= limit ? words.length : Math.max(0, words.lastIndexOf("-", limit));
+  const slug = words.slice(0, end);
+  return `/rd/${number}-${slug || "post"}/`;
+}
 
 // Only the owner's discussions in the R&D category are posts. Two independent checks,
 // so a stranger's discussion can never become a page on the site.

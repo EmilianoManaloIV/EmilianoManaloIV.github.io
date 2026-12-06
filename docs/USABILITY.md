@@ -75,3 +75,5 @@ Readers browse one R&D collection regardless of which form the author used. Read
 Garden cards show a preview even when the writer leaves out a summary. An abstract takes priority over other prose (task 0035).
 
 The R&D directory uses wide-screen space for search and topic discovery. The phone layout puts search first, and visitors without JavaScript can follow the search fragment to the ordinary article links (task 0036).
+
+All R&D writing is shareable from one public directory. Historic Garden bookmarks open the same sections, even without scripts, and existing feed subscriptions continue recognizing previously read entries (task 0037).
