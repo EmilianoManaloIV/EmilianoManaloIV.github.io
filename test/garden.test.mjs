@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { runInNewContext } from "node:vm";
 import { collectEntries, companionMatches, parseEntry, renderGarden } from "../tools/garden.mjs";
 import { socialKind } from "../tools/social.mjs";
 
@@ -83,11 +84,10 @@ test("R&D publication, discovery and sharing use the Discussion creation date ac
   assert.equal(socialKind(malformed), "garden");
   const published = snapshot(atCutoff);
   const landing = published.read("rd/index.html").split("<main")[1].split("</main>")[0];
-  const earlier = landing.match(/<section\b[^>]*id="entries"[^>]*>([\s\S]*?)<\/section>/)[1];
-  assert.ok(earlier.includes('href="/rd/311-field-journal-311/"'));
   assert.match(published.read("rd/311-field-journal-311/index.html"), /<p>Field observation\.<\/p>/);
   assert.ok(!published.paths.includes("garden/discussion-311"));
   const recent = landing.match(/<section\b[^>]*id="recent"[^>]*>([\s\S]*?)<\/section>/)[1];
+  assert.ok(recent.includes('href="/rd/311-field-journal-311/"'));
   const latestLinks = [...recent.matchAll(/href="\/garden\/discussion-(31[234])\/"/g)].map(([, n]) => n);
   assert.deepEqual(latestLinks, ["313", "314", "312"]);
   for (const number of [312, 313, 314]) {
@@ -112,6 +112,84 @@ test("R&D publication, discovery and sharing use the Discussion creation date ac
   assert.ok(!after.paths.some((path) => /^(?:rd\/312(?:-|\/|$)|garden\/discussion-312(?:\/|$))/.test(path)));
   assertNoPrivateOutput(after, /Field journal 312|\/garden\/discussion-312\/|\/rd\/312[-/]/);
   assert.deepEqual(after.manifest.map((p) => p.number), [314]);
+});
+
+test("Recently revised mixes every Garden entry with legacy article cards and counts visible discussion comments (task 0034)", (t) => {
+  const source = (number, date, body) => ({
+    number, title: "Journal " + number, author: canopy.author, category: { name: "R&D" },
+    createdAt: date + "T12:00:00Z", updatedAt: date + "T12:00:00Z", body,
+    bodyHTML: "<p>Original report.</p>", url: "https://github.com/EmilianoManaloIV/EmilianoManaloIV.github.io/discussions/" + number,
+    labels: { nodes: [{ name: "garden: publish" }] }, comments: { totalCount: 0, nodes: [] },
+  });
+  const article = source(44, "2026-10-06", "Original report.");
+  article.labels.nodes = [{ name: "opinion" }];
+  const discussed = source(66, "2026-12-03", "### Writing\n\n" + "measure ".repeat(440));
+  discussed.comments = { totalCount: 7, nodes: [
+    { isMinimized: false, replies: { nodes: [{ isMinimized: false }, { isMinimized: true }] } },
+    { isMinimized: true, replies: { nodes: [{ isMinimized: false }] } },
+  ] };
+  const silent = source(67, "2026-12-05", "### Writing\n\nShort observation.");
+  const files = { "collection.json": JSON.stringify({ categories: ["R&D"], discussions: [article, discussed, silent] }) };
+  // Leave a gap at October 6 so the legacy article has a unique position among local entries.
+  const days = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12];
+  for (const day of days) {
+    const id = "observation-" + day;
+    files["content/garden/published/" + id + ".md"] = markdown({
+      id, title: "Observation " + day, created: "2026-09-01", revised: "2026-10-" + String(day).padStart(2, "0"),
+    });
+  }
+  const built = build((cleanup) => t.after(cleanup), ["--fixture", "collection.json"], files);
+  const landing = built.read("rd/index.html");
+  assert.match(landing, /<div\b[^>]*\bdata-rd-browse\b[^>]*>\s*<section\b[^>]*\bid="recent"/);
+  assert.equal((landing.match(/\bid="entries"/g) ?? []).length, 1);
+  const recent = landing.match(/<section\b[^>]*\bid="recent"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(recent?.includes("<h3>Recently revised</h3>"));
+  const list = recent.match(/<div\b[^>]*\bid="entries"[^>]*>\s*<ol\b[^>]*class="post-list"[^>]*>([\s\S]*?)<\/ol>/)?.[1];
+  assert.ok(list, "The entries fragment opens the merged list");
+  const cards = [...list.matchAll(/<li\b[^>]*class="post-card"[^>]*>([\s\S]*?)<\/li>/g)].map((match) => match[1]);
+  const paths = cards.map((card) => /href="([^"]+)"/.exec(card)[1]);
+  const legacy = "/rd/44-journal-44/";
+  const many = "/garden/discussion-66/";
+  const zero = "/garden/discussion-67/";
+  const october = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+  const expected = [zero, many, ...october.map((day) => day === 6 ? legacy : "/garden/observation-" + day + "/")];
+  assert.deepEqual(paths, expected);
+  const cardFor = (path) => cards[paths.indexOf(path)];
+  assert.match(cardFor(legacy), /class="tag-opinion">Opinion</);
+  assert.match(cardFor(legacy), /<p>Original report\.<\/p>/);
+  for (const [path, date, minutes, count] of [[many, "2026-12-03", 2, 2], [zero, "2026-12-05", 1, 0]]) {
+    const page = built.read(path + "index.html").match(/<article\b[^>]*>[\s\S]*?<\/article>/)[0];
+    for (const surface of [cardFor(path), page]) {
+      assert.ok(surface.includes(date), path + " is dated " + date);
+      assert.match(surface, new RegExp("\\b" + minutes + " min read\\b"));
+      assert.match(surface, new RegExp("\\b" + count + " comments\\b"));
+    }
+  }
+  const local = "/garden/observation-12/";
+  for (const surface of [cardFor(local), built.read(local + "index.html")]) {
+    assert.match(surface, /\b1 min read\b/);
+    assert.doesNotMatch(surface, /\b\d+ comments?\b/);
+  }
+});
+
+test("Typing in R&D search hides browse and clearing restores it without hiding the entries anchor itself (task 0034)", () => {
+  const events = new Map();
+  const input = { value: "", addEventListener: (name, handler) => events.set(name, handler) };
+  const count = {};
+  const controls = { querySelector: (selector) => selector === "input" ? input : count };
+  const browse = { hidden: false };
+  const anchor = { hidden: false };
+  const results = { hidden: true, children: [{ dataset: { gardenText: "Field report" } }] };
+  const elements = { "[data-garden-controls]": controls, "[data-garden-results]": results, "[data-rd-browse]": browse };
+  const document = { querySelector: (selector) => elements[selector], getElementById: (id) => id === "entries" ? anchor : null };
+  runInNewContext(readFileSync(join(root, "js/gardensearch.js"), "utf8"), { document });
+  input.value = "field";
+  events.get("input")();
+  assert.deepEqual([browse.hidden, anchor.hidden, results.hidden], [true, false, false]);
+  assert.equal(count.textContent, "1 result");
+  input.value = "";
+  events.get("input")();
+  assert.deepEqual([browse.hidden, anchor.hidden, results.hidden], [false, false, true]);
 });
 
 test("R&D rollout keeps legacy form URLs and ignores matching headings inside Garden writing (task 0030)", (t) => {

@@ -63,3 +63,5 @@ The Projects template and historical R&D article submissions feed `tools/writing
 R&D now uses the Garden form. The creation timestamp and the former article form’s opening field identify older R&D articles, independently of mutable publication and sharing labels. Both branches feed the R&D landing page (task 0030).
 
 The R&D build uses gardenIndex and rdSearchResults in tools/garden.mjs to embed browsing and a combined public text index. js/gardensearch.js filters the results locally (task 0031).
+
+The R&D build combines legacy article cards and Garden entries by editorial date for the listing. Each source keeps its own renderer, permanent address and delivery identity (task 0034).

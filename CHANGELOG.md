@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-05 (round 54) · One collection of R&D writing (task 0034, ADR 0023)
+
+**Asked.** “Keep their original links, comments, and formatting, and don’t resend any announcements.”
+
+**Changed.** The Garden listing on R&D includes all published entries and older articles. Dates, estimated reading time and visible Discussion counts appear together. Garden pages show the same reading time and count. File-only entries without a companion omit the count.
+
+**Changed after the review.** Paginated replies to visible R&D comments so a thread with more than 50 replies is counted correctly.
+
+**Checked.** Mixed entries, more than ten items, revisions, private content, search, visible and hidden replies across pages, and entries with no discussion. Offline ran 400 tests (397 passed, two skipped, one todo), fixture 425 (424 passed, one todo), live 430 (427 passed, two skipped, one todo). JavaScript totaled 20,902 bytes gzipped. Largest live page was 147 KB. Checked 320, 375, 800, 1280 and 1600 px in both themes with motion on and off. The three original article bodies and comment threads matched the previous live-content build. No announcements were sent.
+
 ## 2026-12-05 (round 53) · Notify R&D subscribers about shared Garden writing (task 0033, ADR 0023)
 
 **Asked.** “Should also make it when a garden entry is sent, it can give the R&D updates.”

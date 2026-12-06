@@ -261,6 +261,44 @@ test("only opted-in owner discussions announce and comment photos never supply c
   ], "renaming an accepted Discussion only reads its existing record");
 });
 
+test("A Garden article and its R&D card count visible replies from the next GraphQL page (task 0034)", (t) => {
+  const end = { hasNextPage: false, endCursor: null };
+  const parentId = "DC_fixture_parent_66";
+  const cursor = "fixture-replies-cursor";
+  const entry = {
+    ...discussion, number: 66, title: "Reply pagination", createdAt: "2026-12-03T12:00:00Z",
+    updatedAt: "2026-12-04T12:00:00Z", url: "https://github.com/" + REPO + "/discussions/66",
+    labels: { nodes: [{ name: "garden: publish" }], pageInfo: end },
+    body: "### Writing\n\nPublic field notes.", bodyHTML: "<h3>Writing</h3><p>Public field notes.</p>",
+    comments: { totalCount: 1, pageInfo: end, nodes: [{
+      id: parentId, isMinimized: false,
+      replies: { pageInfo: { hasNextPage: true, endCursor: cursor }, nodes: [{ isMinimized: false }] },
+    }] },
+  };
+  const repository = { discussionCategories: { nodes: [{ name: "R&D" }] }, discussions: { nodes: [entry], pageInfo: end } };
+  const replies = { pageInfo: end, nodes: [{ isMinimized: false }, { isMinimized: true }, { isMinimized: false }] };
+  const liveMock = `
+    import assert from "node:assert/strict";
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, "https://api.github.com/graphql");
+      assert.equal(options.method, "POST");
+      const { query, variables } = JSON.parse(options.body);
+      if (variables.cursor === null) return Response.json({ data: { repository: ${JSON.stringify(repository)} } });
+      assert.deepEqual(variables, ${JSON.stringify({ id: parentId, after: cursor })});
+      assert.match(query, /node\\s*\\(\\s*id\\s*:\\s*\\$id\\s*\\)/);
+      assert.match(query, /replies\\s*\\([^)]*after\\s*:\\s*\\$after/);
+      return Response.json({ data: { node: { replies: ${JSON.stringify(replies)} } } });
+    };
+  `;
+  const { out } = buildFixture(t, fixture, { liveMock });
+  const path = "/garden/discussion-66/";
+  const article = readFileSync(join(out, path, "index.html"), "utf8").match(/<article\b[^>]*>[\s\S]*?<\/article>/)[0];
+  const listing = readFileSync(join(out, "rd/index.html"), "utf8");
+  const card = listing.match(/<li class="post-card">[\s\S]*?<\/li>/g)?.find((item) => item.includes('href="' + path + '"'));
+  assert.ok(card, "Garden entry in the R&D collection");
+  for (const surface of [article, card]) assert.match(surface, /\b4 comments\b/);
+});
+
 test("the live build and publishers follow a project's paginated shared opt-in and gallery labels (tasks 0016, 0017, 0018)", async (t) => {
   const empty = { hasNextPage: false, endCursor: null };
   const labelPages = {

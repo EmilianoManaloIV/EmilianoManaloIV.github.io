@@ -92,10 +92,10 @@ Your About & CV page has a **Download CV (PDF)** link to [`assets/cv/emiliano-ma
 
 1. Open **GitHub Discussions → New discussion → R&D**.
 2. Enter a title and your Markdown in **Writing**. Choose a type and growth stage or keep **Research note** and **Seed**. Add topics and sources as needed.
-3. Click **Start discussion**. The form applies **garden: publish**. After the next successful build, the entry appears in the Garden, and the R&D page lists up to ten entries by their recorded revision date. For form entries this defaults to their creation date.
+3. Click **Start discussion**. The form applies **garden: publish**. After the next successful build, the entry appears in the Garden, and the R&D page lists it alongside earlier articles. The list uses your recorded revision date, or the publication date when no revision is recorded.
 4. For citations, withdrawal, downloads and optional announcements, see [Virtual Garden](#virtual-garden).
 
-Earlier R&D articles keep their original pages, comments and article formatting. Visitors can reach them under **Earlier articles** on the R&D page.
+Earlier R&D articles keep their original pages, comments and article formatting. Find them under **Virtual Garden → Recently revised** on the R&D page. Each listing shows its date and estimated reading time. Entries connected to a Discussion also show the number of visible comments and replies at build time. You do not need to migrate or relabel old posts.
 
 ### Format a write-up
 
@@ -463,7 +463,7 @@ The workflow matches the live page revision and checks the current GitHub labels
 
 ### Find an article
 
-On the R&D page, type in **Search R&D** to search published Garden entries and earlier articles. All the words you enter must match. Clear the field or press Escape to return to browsing. With JavaScript disabled, use the topic, type and trail lists and earlier article links directly on R&D.
+On the R&D page, type in **Search R&D** to search published Garden entries and earlier articles. All the words you enter must match. Clear the field or press Escape to return to browsing. With JavaScript disabled, use the combined article list and the topic, type and trail lists directly on R&D.
 
 ### Maintain the Garden
 
