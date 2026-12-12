@@ -478,6 +478,18 @@ Supported Markdown includes paragraphs, headings, simple ordered and unordered l
 
 Edit an entry in its original source to update it. Remove the file or remove **garden: publish** from the source Discussion to withdraw it after the next successful deployment. To move an entry to Markdown, preserve its ID and slug, set the file's optional **discussion** to the original Discussion number if you want discussion or sharing, then remove **garden: publish**. The companion must remain an owner-authored R&D Garden entry with matching ID and slug in its public metadata. Announcements already delivered remain visible on their respective channels until moderated there.
 
+### Capitalization in editorial blocks
+
+Every supported `:::` block name accepts uppercase, lowercase or mixed case. For example, `::: OPEN QUESTION` and `::: Open Question` both display **Open question**. For a postscript you can write **Postscript** or **Post Script**, in any capitalization. Close each block with `:::` on its own line.
+
+~~~markdown
+::: Post Script
+Add a dated follow-up here.
+:::
+~~~
+
+The published label uses the standard spelling. The downloadable Markdown keeps the opening line as you wrote it.
+
 ### Share a Garden entry
 
 Add **share: discord** for an Amodeus announcement in Studio's **#website-updates**. Use **share: social** for the existing LinkedIn, X, Instagram and Discord workflow. Add **share: linkedin-gallery** to request the existing LinkedIn gallery format. Instagram holds its delivery when there is no eligible JPEG. Other eligible destinations can still deliver. The dedicated **GARDEN_PUBLISH** Actions variable defaults to preview. Once you approve the rollout, set it to **true** along with the existing switches for the destinations you want. The existing Amodeus bot needs View Channel, Send Messages and Embed Links in the announcement channel. With the Studio update roles configured, **share: social** also mentions **@R&D Updates**. Amodeus needs Mention Everyone in that channel for this restricted role mention. Use **share: discord** alone for a quiet announcement. Adding the social label later does not repeat a delivered Discord announcement.
