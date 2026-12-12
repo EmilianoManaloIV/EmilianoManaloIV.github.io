@@ -52,6 +52,12 @@ task 0001 were back-filled from the pull requests that fixed them (ADR 0018) and
 | The Copy and Share buttons are verified only through their failure path. | The automated browser can't grant clipboard access; a check on a real phone is the remaining test. |
 | The R&D page is empty. | No R&D post has been published yet. |
 
+## Licensing inquiries
+
+| Problem | Fixed by |
+| --- | --- |
+| A reader or publisher needs to know how to request permission for training. | Every content page links to a rights section with a direct email action. Ordinary search results and social previews remain available (task 0042). |
+
 ## Virtual Garden
 
 | Problem | Fixed by |

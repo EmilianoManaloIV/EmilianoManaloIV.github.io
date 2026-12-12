@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-12 (round 60) · Permissions for training and data brokerage (task 0042, ADR 0025)
+
+**Asked.** “I would request they should email me if they want to use my data for training.” “This should also apply to data brokers who may want to use my data on my page.”
+
+**Added.** A visible permission notice, email contact, machine-readable rights and crawl preferences, and a verified Pages archive containing the TDMRep file. The manual describes licensing inquiries, checks after deployment and file-specific metadata.
+
+**Changed after the review.** The RSL license names the restricted AI uses so conventional feed readers and link previews remain permitted. TDMRep and RSL use resource-specific rules that exclude visitor-only media and separately licensed fonts. The broker restriction appears in the human terms and descriptive metadata.
+
+**Checked.** Offline 432 passed, fixture 459 passed, live-read 477 passed, zero failures. All had one TODO; offline and live each had two skips. Site JavaScript totaled 20,902 bytes gzipped and the largest live page was 149 KB. The comparison preserved the five announcement candidates and their content; two Garden page revision hashes refreshed. Existing article paths, feeds, QR and preview metadata passed. Chrome checks covered 320, 375, 800, 1280 and 1600 px in both themes and motion settings plus keyboard navigation without scripts.
+
 ## 2026-12-12 (round 59) · Garden block capitalization (task 0041, ADR 0023)
 
 **Asked.** “Apply this to post script and everything as needed and make sure to add the documentation.”

@@ -36,10 +36,12 @@ jobs:
         run: |
           node tools/build.mjs --offline
           node --test
+          python3 tools/package-pages.py _site "$RUNNER_TEMP/artifact.tar"
       - name: Site checks on a build from saved sample discussions
         run: |
           node tools/build.mjs --fixture test/fixtures/discussions.json
           node --test
+          python3 tools/package-pages.py _site "$RUNNER_TEMP/artifact.tar"
 
   build:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -57,9 +59,14 @@ jobs:
         run: node tools/build.mjs --social-manifest "$RUNNER_TEMP/social.json"
       - name: Check the built site
         run: node --test
-      - uses: actions/upload-pages-artifact@v4
+      - name: Package and inspect the Pages archive
+        run: python3 tools/package-pages.py _site "$RUNNER_TEMP/artifact.tar"
+      - uses: actions/upload-artifact@v6
         with:
-          path: _site
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@v6
         continue-on-error: true
         with:
