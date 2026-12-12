@@ -6,5 +6,12 @@
     "revision": "5ed7e0e4914571ef85046c65185675685b5858eb4be297ce19777c2f7c820268",
     "status": "accepted",
     "bufferId": "6b1dc5f7466ad54a07920796"
+  },
+  "x": {
+    "channelId": "6b07dae48541f09ecbabb68e",
+    "attemptedAt": "2026-12-12T22:08:59.582Z",
+    "url": "https://emilianomanaloiv.github.io/rd/75-ai-use-is-a-spectrum-not-a-binary-view/",
+    "revision": "5ed7e0e4914571ef85046c65185675685b5858eb4be297ce19777c2f7c820268",
+    "status": "pending"
   }
 }
