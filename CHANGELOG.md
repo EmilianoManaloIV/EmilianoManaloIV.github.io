@@ -6,6 +6,14 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-12 (round 59) · Garden block capitalization (task 0041, ADR 0023)
+
+**Asked.** “Apply this to post script and everything as needed and make sure to add the documentation.”
+
+**Fixed.** All 21 supported editorial names accept any capitalization. Post Script and Postscript both display as Postscript. The manual includes an authoring example.
+
+**Checked.** Three regression tests cover authored spelling, canonical labels, margin notes, fenced examples, unknown names and downloadable Markdown. Offline 426 passed, fixture 453 passed, live 471 passed, with one TODO per build and two skips each on offline and live. JavaScript totaled 20,902 bytes gzipped and the largest live page was 148 KB. The live-source rebuild of #75 rendered its existing Open Question block and preserved the original opening line in its Markdown download.
+
 ## 2026-12-12 (round 58) · R&D Markdown authoring guide (task 0039)
 
 **Asked.** “Can you include this into the website documentation too?” and “how does these formatted text show up in a given social media posts.”

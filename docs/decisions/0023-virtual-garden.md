@@ -60,3 +60,7 @@ At the existing desktop breakpoint the R&D directory separates the article list 
 A verified R&D Discussion supplies the number and title words for the canonical address. A file-only entry uses its stable slug under R&D. The historical article slug algorithm still owns older article addresses. The numeric shortcut follows retitles. The previous 60-character spelling also redirects when it differs from the new full title.
 
 The former Garden URL serves the complete article with its original fragment IDs and local attachments. Its canonical link points at R&D, and discovery lists only the R&D URL. Readers find the feed at `/rd/feed.xml`. Existing subscriptions to `/garden/feed.xml` receive the same entries. Both endpoints preserve the original feed and entry IDs and identify their own URL with the Atom self link. The announcement pipeline uses the verified R&D URL for the live revision check and retains the Garden ID as its delivery key. These choices follow the existing static publication model in ADR 0005 and the persistent identity of an Atom entry in [RFC 4287, section 4.2.6](https://www.rfc-editor.org/rfc/rfc4287#section-4.2.6).
+
+## Editorial block labels (task 0041)
+
+Match supported editorial block names without regard to capitalization. Accept the two-word spelling Post Script for Postscript. Resolve the standard label before rendering so sidebar layout and accessible names are consistent, while Markdown export retains the authored delimiter.

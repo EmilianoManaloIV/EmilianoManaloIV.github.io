@@ -364,6 +364,53 @@ test("File entries cannot claim an existing legacy article or its numeric shortc
   }
 });
 
+test("Garden blocks display canonical labels and retain their margin treatment across capitalizations (task 0041)", () => {
+  const labels = ["Epigraph", "Marginalia", "Sidenote", "Endnote", "Postscript", "Addendum", "Corrigendum", "Afterword",
+    "Scholarly commentary", "Glossary", "Definition", "Axiom", "Hypothesis", "Thought experiment", "Counterargument",
+    "Open question", "Author reflection", "Retraction", "Related readings", "Epistemic disclosure", "AI-assistance disclosure"];
+  for (const label of labels) {
+    const names = [label, label.toLowerCase(), label.toUpperCase(),
+      label.replace(/\b\w/g, (letter) => letter.toUpperCase()), label.replace(/\w/g, (letter, i) =>
+        i % 2 ? letter.toUpperCase() : letter.toLowerCase())];
+    if (label === "Postscript") names.push("Post Script", "pOsT sCrIpT");
+    const style = ["Sidenote", "Marginalia"].includes(label) ? "garden-margin" : "garden-note";
+    for (const name of new Set(names)) {
+      const body = "::: " + name + "\nField observation.\n:::";
+      const [entry] = renderGarden([parseEntry(markdown({}, body))], assert.fail);
+      assert.equal(entry.article, '<section class="' + style + '" aria-label="' + label +
+        '"><p class="eyebrow">' + label + "</p><p>Field observation.</p></section>", name);
+      assert.equal(entry.publicBody, body, name);
+    }
+  }
+});
+
+test("Unknown Garden names and fenced block examples stay literal in articles and Markdown (task 0041)", () => {
+  for (const name of ["Post-Script", "Side Note", "Unlisted"]) {
+    const body = "::: " + name + "\nUnknown.\n:::";
+    const [entry] = renderGarden([parseEntry(markdown({}, body))], assert.fail);
+    assert.equal(entry.article, "<p>::: " + name + " Unknown. :::</p>");
+    assert.equal(entry.publicBody, body);
+  }
+  for (const fence of ["~~~", "```"]) {
+    const example = "::: Open Question\n[[literal-example]]\n:::";
+    const body = [fence, example, fence].join("\n");
+    const [entry] = renderGarden([parseEntry(markdown({}, body))], assert.fail);
+    assert.equal(entry.article, "<pre><code>" + example + "</code></pre>");
+    assert.equal(entry.publicBody, body);
+  }
+});
+
+test("A Post Script keeps block-local syntax and its authored spelling in the Markdown download (task 0041)", (t) => {
+  const body = "::: Post Script\n[^example]: Within the block.\n~~~\n:::\n\n[[missing-entry|Fieldwork]]";
+  const built = build((cleanup) => t.after(cleanup), ["--offline"], {
+    "content/garden/published/local.md": markdown({}, body),
+  });
+  const article = built.read("rd/local-fieldwork/index.html");
+  assert.match(article, /aria-label="Postscript"><p class="eyebrow">Postscript<\/p><p>\[\^example\]: Within the block\. ~~~<\/p>/);
+  const download = parseEntry(built.read("rd/local-fieldwork/entry.md"));
+  assert.equal(download.body, body.replace("[[missing-entry|Fieldwork]]", "Fieldwork"));
+});
+
 test("Duplicate Garden note definitions and explicit anchors fail with a diagnostic (task 0026)", () => {
   for (const [body, error] of [
     ["[^plot]: First.\n[^plot]: Second.", /duplicate note plot/],

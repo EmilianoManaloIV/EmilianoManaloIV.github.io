@@ -20,6 +20,11 @@ const components = ["Epigraph", "Marginalia", "Sidenote", "Endnote", "Postscript
   "Scholarly commentary", "Glossary", "Definition", "Axiom", "Hypothesis", "Thought experiment", "Counterargument",
   "Open question", "Author reflection", "Retraction", "Related readings", "Epistemic disclosure", "AI-assistance disclosure"];
 
+// Display canonical labels while accepting the author's capitalization (task 0041).
+const componentNames = new Map(components.map((name) => [name.toLowerCase(), name]));
+componentNames.set("post script", "Postscript");
+const componentName = (line) => line.startsWith("::: ") ? componentNames.get(line.slice(4).trim().toLowerCase()) : undefined;
+
 const safeUrl = (s) => typeof s === "string" && !/[\s\\\u0000-\u001f]/.test(s) &&
   /^(?:https:\/\/[^/]|\/(?!\/))/.test(s);
 function formReference(line) {
@@ -187,9 +192,10 @@ function compile(entry) {
       code = fence.exec(line)[1];
       return [{ line }];
     }
-    if (line.startsWith("::: ") && components.includes(line.slice(4).trim())) {
+    const name = componentName(line);
+    if (name) {
       component = true;
-      return [{ line }];
+      return [{ line, componentName: name }];
     }
     const note = /^\[\^([a-z0-9-]+)\]:\s*(.+)$/.exec(line);
     if (note) {
@@ -368,8 +374,8 @@ function renderEntry(entry, compiled, lookup, routes, legacyArticles, warn) {
       for (; i < blocks.length && blocks[i].line.startsWith(">"); i++) quote.push(blocks[i].line.slice(1).trim());
       i--;
       output.push("<blockquote><p>" + format(quote.join(" ")) + "</p></blockquote>");
-    } else if (line.startsWith("::: ") && components.includes(line.slice(4).trim())) {
-      const name = line.slice(4).trim();
+    } else if (blocks[i].componentName) {
+      const name = blocks[i].componentName;
       const note = [];
       while (i + 1 < blocks.length && blocks[++i].line.trim() !== ":::") note.push(blocks[i].line);
       const paragraphs = note.join("\n").split(/\n\s*\n/).filter(validText).map((text) => "<p>" + format(text.replace(/\n/g, " ")) + "</p>").join("");
@@ -440,7 +446,7 @@ function renderEntry(entry, compiled, lookup, routes, legacyArticles, warn) {
       exportLines.push(line);
       continue;
     }
-    if (line.startsWith("::: ") && components.includes(line.slice(4).trim())) component = true;
+    if (componentName(line)) component = true;
     if (line.trim() === ":::") component = false;
     if (!line.trim()) {
       flush();
