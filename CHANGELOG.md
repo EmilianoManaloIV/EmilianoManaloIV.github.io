@@ -6,6 +6,16 @@ Dates are the owner's local merge dates (Pacific time). Quoted requests are the 
 working sessions, verbatim, typos included; where they weren't kept, **Asked** is reconstructed from the
 pull request and marked so. The numbers under **Checked** are the ones each pull request reported.
 
+## 2026-12-12 (round 58) · R&D Markdown authoring guide (task 0039)
+
+**Asked.** “Can you include this into the website documentation too?” and “how does these formatted text show up in a given social media posts.”
+
+**Added.** The owner’s manual includes a copyable essay, a separate keyed source, Garden formatting examples and a channel-by-channel explanation of how the essay reads when shared.
+
+**Changed after the review.** Named the preview title and documented the switches that enable live delivery.
+
+**Checked.** Rendered the manual’s example and generated its announcement text locally. Offline 423 passed (two skipped, one TODO), fixture 450 passed (one TODO), live 458 passed (two skipped, one TODO). JavaScript totaled 20,902 bytes gzipped. The largest live page was 147 KB.
+
 ## 2026-12-06 (round 57) · Classifying and finding projects (task 0038, ADR 0006)
 
 **Asked.** “Make sure to document for both R&D and Projects how to add more categories, types, etc.”
