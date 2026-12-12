@@ -100,6 +100,67 @@ To choose the text on a Garden card, set the optional `summary` in the entry’s
 
 Earlier R&D articles keep their original pages, comments and article formatting. Find them under **Virtual Garden → Recently revised** on the R&D page. Each listing shows its date and estimated reading time. Entries connected to a Discussion also show the number of visible comments and replies at build time. You do not need to migrate or relabel old posts.
 
+### Format a new R&D post
+
+For an essay, select **Essay** as the entry type and put the title in the Discussion title field. Copy the example below into **Writing**, replacing the prompts with your own words. Each section is optional. Leave a blank line between paragraphs.
+
+~~~markdown
+## Abstract
+
+Summarize your question and why it matters to the reader.
+
+## The question
+
+Introduce your question. Use **bold** for a key phrase or *italics* for emphasis.
+
+## Discussion
+
+Explain your reasoning. Cite a source where you use it [@source-name].
+Put a short aside in a footnote.[^1]
+
+::: Counterargument
+Describe an objection and how it affects your argument.
+:::
+
+::: Postscript
+Add a later observation. Include the date if the timing matters.
+:::
+
+[^1]: Give the extra detail here.
+~~~
+
+In **Sources**, enter one reference per line. For the example above, enter `[source-name] https://example.org/article` and replace the URL with your source. The key connects the passage to its reference. The footnote definition stays in **Writing**.
+
+| To write… | Markdown to enter in Writing |
+|---|---|
+| A section or subsection | `## Method` or `### Materials` |
+| A bulleted or numbered list | Start each item on a new line with `- ` or `1. `. |
+| A quotation | Start the line with `> `. |
+| A revision with struck-through words | `~~earlier wording~~` |
+| An inline code name | `` `terrainHeight()` `` |
+| A code block | Put three backticks on their own lines around the code. Add `js` after the opening backticks for basic JavaScript highlighting. |
+| An external link | `[Read the paper](https://example.org/article)` |
+| A link to another Garden entry | `[[entry-id]]`; for a specific section, use `[[entry-id#method\|its method]]` with the target entry’s actual ID and section. |
+| An image or diagram | Attach the image to the Discussion and give it descriptive alt text, e.g. `![Wireframe terrain viewed from above](attachment-url)`. Keep the GitHub attachment URL. |
+| A note alongside your argument | Open with `::: Sidenote` on its own line, write the note, then close with `:::` on its own line. See [Virtual Garden](#virtual-garden) for all editorial block names. |
+
+GitHub’s preview and the published Garden use different renderers. For a new R&D entry, use ordinary lists for tasks and attach a diagram when relationships need a visual explanation. GitHub pipe tables and task checkboxes have richer rendering in [legacy articles and Projects](#format-a-write-up).
+
+### How R&D Markdown appears on social media
+
+These previews use the sample above with the title **Example essay**. A longer title leaves less space for the body. The sharing label selects an entry for preview. After a successful Pages deployment, live delivery requires `GARDEN_PUBLISH=true` plus `SOCIAL_PUBLISH=true` for Buffer destinations or `DISCORD_PUBLISH=true` for Studio.
+
+With `share: social`, LinkedIn, X and Instagram receive the title and plain-text body. For example, `Use **bold** for a key phrase` becomes “Use bold for a key phrase.” A heading such as `## Abstract` becomes a line reading “Abstract.” The Counterargument and Postscript blocks keep their labels and words. Lists keep item text, and code loses syntax coloring. A link keeps its visible words. A citation such as `[@source-name]` becomes a marker such as `[1]`; a footnote marker becomes ordinary text. Readers can follow the reference links and read the note definitions on the website.
+
+| Destination | What readers get for the example essay |
+|---|---|
+| LinkedIn | The title, body and article URL, with a clickable article card by default. The sample fits in full. The publisher shortens longer text only when necessary and reserves room for the URL. |
+| X | One post with the title, as much body text as fits, and the article URL. The sample ends partway through Discussion with an ellipsis before the URL. Eligible photos can accompany it. |
+| Instagram | A photo or carousel with the plain-text caption, ending “Read it via the Virtual Garden on my website.” The text-only sample waits for an eligible JPEG. |
+| Studio Discord | Amodeus posts a linked title and links to read and discuss the entry. An explicit entry summary can supply the embed description. The automatic Abstract excerpt on the R&D listing does not populate that description. |
+
+For image requirements, gallery labels and publishing controls, see [Share a Garden entry](#share-a-garden-entry).
+
 ### Format a write-up
 
 In legacy R&D articles and **Projects**, use fenced code with a language name for syntax
