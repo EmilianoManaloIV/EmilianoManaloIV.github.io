@@ -75,6 +75,8 @@ it so. These were back-filled from `CLAUDE.md` and ADRs 0001 to 0017 when the pr
   hidden from screen readers (ADR 0003, 0009).
 - **Q-11** Every page repeats the shared header and footer exactly (ADR 0004).
 
+- **Q-12** Original works carry a visible training reservation, a contact for prior written permission, and machine-readable signals that preserve conventional search and respect existing licenses (task 0042, ADR 0025).
+
 ## Out of scope (for now)
 - Trackers and analytics: the disclosure promises none (ADR 0013).
 - Frameworks, bundlers and package managers: ADR 0001.

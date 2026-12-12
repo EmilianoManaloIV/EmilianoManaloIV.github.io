@@ -156,10 +156,11 @@ for (const page of pages) {
   });
 
   test(`${page}: has no external stylesheets, fonts, icons, or images`, () => {
-    // Only rel="canonical" may point off-site; every other link must be local.
+    // The RSL discovery URL may be absolute, but must identify this site's own policy (task 0042).
     for (const tag of html(page).match(/<link\b[^>]*>/gi) ?? []) {
       const href = attrs(tag, "href")[0] ?? "";
       const rel = (attrs(tag, "rel")[0] ?? "").toLowerCase();
+      if (rel === "license" && href === SITE + "/license.xml") continue;
       if (rel !== "canonical") assert.ok(!isExternal(href) && !href.startsWith("//"), `external ${rel} not allowed: ${href}`);
     }
     // Post and guestbook images are copied into the site, so visitors make no outside requests.

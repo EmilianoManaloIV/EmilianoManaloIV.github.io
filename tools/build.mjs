@@ -237,6 +237,15 @@ async function downloadMedia(html, dir, fixtureMedia) {
 // Local files in place of GitHub's addresses, for images and clips alike.
 const localize = (html, media) => r.localizeVideos(r.localizeImages(html, media), media);
 
+// Downloads are shared by the article and its comments. Select only sources
+// from the owner's body when reserving individual attachments (task 0042).
+function recordArticleMedia(resources, body, media, path) {
+  for (const source of [...r.imageSources(body), ...r.videoSources(body)]) {
+    const attachment = media.get(source);
+    if (attachment) resources.add(path + attachment.file);
+  }
+}
+
 // == Cache-busting: fingerprint scripts and the stylesheet, then point every page at
 // the fingerprinted addresses, so each deploy loads fresh files (see render.mjs).
 
@@ -273,7 +282,7 @@ function write(file, html) {
   writeFileSync(file, html);
 }
 
-function prepareSocial(post, article, media, dir, page) {
+function prepareSocial(post, article, media, dir, page, resources) {
   const candidate = socialCandidate(post, article, media, SITE);
   let instagramBytes;
   const photos = new Set([candidate.image, ...Object.values(candidate.images ?? {}), ...Object.values(candidate.galleries ?? {}).flat()].filter(Boolean));
@@ -292,6 +301,8 @@ function prepareSocial(post, article, media, dir, page) {
       const extension = source.split(".").at(-1);
       const file = `social-${createHash("sha256").update(bytes).digest("hex")}.${extension}`;
       write(join(dir, file), bytes);
+      resources.add(post.path + file);
+      if (post.kind === "garden") resources.add(garden.gardenPath(post.slug) + file);
       photo.url = SITE + post.path + file;
     }
     localized.set(source, photo.url);
@@ -316,10 +327,10 @@ function prepareSocial(post, article, media, dir, page) {
   return candidate;
 }
 
-function addSocialRevision(page, post, body, media, dir, candidates) {
+function addSocialRevision(page, post, body, media, dir, candidates, resources) {
   if (!socialManifest || !wantsDiscord(post)) return page;
   try {
-    const candidate = prepareSocial(post, localize(body, media), media, dir, page);
+    const candidate = prepareSocial(post, localize(body, media), media, dir, page, resources);
     candidates.push(candidate);
     return page.replace("</head>", revisionMarker(candidate.revision) + "\n</head>");
   } catch {
@@ -330,7 +341,7 @@ function addSocialRevision(page, post, body, media, dir, candidates) {
 
 // Use the existing article shell, then send Garden pages through the same metadata
 // and fingerprint passes as other pages (task 0026).
-async function buildGarden(template, discussions, fixtureMedia, previews, candidates, legacyArticles) {
+async function buildGarden(template, discussions, fixtureMedia, previews, candidates, legacyArticles, resources) {
   const sourceDir = join(root, "content", "garden", "published");
   const files = existsSync(sourceDir) ? readdirSync(sourceDir, { withFileTypes: true })
     .filter((file) => file.isFile() && file.name.endsWith(".md"))
@@ -346,6 +357,8 @@ async function buildGarden(template, discussions, fixtureMedia, previews, candid
   write(join(out, "garden", "search", "index.html"), r.redirectPage("/rd/#search", SITE));
   write(join(out, "garden", "feed.xml"), garden.gardenFeed(entries, SITE));
   write(join(out, "rd", "feed.xml"), garden.gardenFeed(entries, SITE, "/rd/feed.xml"));
+  resources.add("/garden/feed.xml");
+  resources.add("/rd/feed.xml");
   const claimed = new Set();
   const shortcuts = new Map();
   for (const entry of entries) {
@@ -380,12 +393,16 @@ async function buildGarden(template, discussions, fixtureMedia, previews, candid
     if (companion) html = addSocialRevision(html, {
       ...companion, kind: "garden", gardenId: entry.id, slug: entry.slug, title: entry.title, path: entry.path,
       summary: entry.summary, gardenDiscussionSource: entry.fromDiscussion, discussionTitle: companion.title,
-    }, entry.article, media, dir, candidates);
+    }, entry.article, media, dir, candidates, resources);
     write(file, html);
     write(join(dir, "entry.md"), garden.gardenMarkdown(entry, entries));
     // A static copy keeps old fragment, download and relative media links usable without a script (task 0037).
     const alias = join(out, garden.gardenPath(entry.slug));
     cpSync(dir, alias, { recursive: true });
+    for (const path of [entry.path, garden.gardenPath(entry.slug)]) {
+      resources.add(path + "entry.md");
+      recordArticleMedia(resources, entry.article + entry.notes, media, path);
+    }
     const aliasFile = join(alias, "index.html");
     write(aliasFile, html.replace("</head>", '<meta name="robots" content="noindex">\n</head>'));
     if (image) previews.set(aliasFile, image);
@@ -418,6 +435,7 @@ async function build() {
   const legacyArticles = new Map();
   const articlePreviews = new Map();
   const socialPosts = [];
+  const resources = new Set(["/assets/cv/emiliano-manalo-cv.pdf", "/assets/cv/emiliano-manalo-cv.pdf.pdf"]);
   for (const d of discussions.filter(r.isPost)) {
     if (!Number.isSafeInteger(d.number) || d.number < 1) throw new Error("invalid R&D Discussion number");
     const path = r.postPath(d);
@@ -427,6 +445,7 @@ async function build() {
     const { richBody: body, body: plainBody, summary } = discussionArticle(d);
     const thread = r.renderComments(comments);
     const media = await downloadMedia(body + thread, dir, fixtureMedia);
+    recordArticleMedia(resources, body, media, path);
     const article = localize(body, media);
     const commentCount = r.countComments(comments);
     const post = { ...d, path, summary, minutes: r.readingMinutes(plainBody), commentCount };
@@ -446,7 +465,7 @@ async function build() {
     const articleFile = join(dir, "index.html");
     legacyArticles.set(String(d.number), { path, anchors: new Set([...page.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])) });
     articlePreviews.set(articleFile, r.articlePreviewImage(article, media, SITE + path));
-    write(articleFile, addSocialRevision(page, post, plainBody, media, dir, socialPosts));
+    write(articleFile, addSocialRevision(page, post, plainBody, media, dir, socialPosts, resources));
     // /rd/<number>/ always reaches the current address, so renamed posts keep old links working.
     write(join(out, "rd", String(d.number), "index.html"), r.redirectPage(path, SITE));
     posts.push({ ...post, searchText: [r.isOpinion(d) ? "Opinion" : "", r.plainText(plainBody)].join(" ").trim() });
@@ -464,6 +483,7 @@ async function build() {
     const { link, body, richBody, summary, type, topics, skills } = discussionArticle(d, true);
     const thread = r.renderComments(comments);
     const media = await downloadMedia(body + thread, dir, fixtureMedia);
+    recordArticleMedia(resources, body, media, path);
     // The card shows the first image; a clip only when there is none, since the home
     // page is where visitors land on conference Wi-Fi (ADR 0007).
     const first = media.get(r.imageSources(body)[0]) ?? media.get(r.videoSources(body)[0]);
@@ -493,7 +513,7 @@ async function build() {
       comment_count: r.countComments(comments),
       discussion_url: r.escapeHtml(d.url),
     });
-    write(join(dir, "index.html"), addSocialRevision(page, project, body, media, dir, socialPosts));
+    write(join(dir, "index.html"), addSocialRevision(page, project, body, media, dir, socialPosts, resources));
     write(join(out, "projects", String(d.number), "index.html"), r.redirectPage(path, SITE));
     projects.push(project);
   }
@@ -520,7 +540,7 @@ async function build() {
 
   posts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const indexFile = join(out, "rd", "index.html");
-  const gardenEntries = await buildGarden(template, discussions, fixtureMedia, articlePreviews, socialPosts, legacyArticles);
+  const gardenEntries = await buildGarden(template, discussions, fixtureMedia, articlePreviews, socialPosts, legacyArticles, resources);
   const canonicalBySlug = new Map(gardenEntries.map((entry) => [entry.slug, entry.path]));
   // One listing preserves the original article URLs and the authored Garden revision dates (task 0034).
   const collection = [...posts, ...gardenEntries.map((entry) => ({ ...entry, createdAt: entry.created, summary: entry.cardSummary }))];
@@ -579,15 +599,24 @@ async function build() {
   const dated = new Map([...posts, ...projects].map((item) => [item.path, r.isoDate(item.updatedAt ?? item.createdAt)]));
   for (const entry of gardenEntries) dated.set(entry.path, entry.revised);
   const sitemap = [];
-  for (const file of readdirSync(out, { recursive: true }).map(String).filter((f) => f.endsWith(".html") && f !== "404.html")) {
-    if (/http-equiv="refresh"/.test(readFileSync(join(out, file), "utf8"))) continue;
+  for (const file of readdirSync(out, { recursive: true }).map(String).filter((f) => f.endsWith(".html"))) {
     // readdirSync gives "about\index.html" on Windows; URLs use "/".
-    const path = `/${file.split(sep).join("/").replace(/index\.html$/, "")}`;
+    const fileUrl = "/" + file.split(sep).join("/");
+    const path = fileUrl.replace(/\/index\.html$/, "/");
+    resources.add(fileUrl);
+    resources.add(path);
+    if (file === "404.html" || /http-equiv="refresh"/.test(readFileSync(join(out, file), "utf8"))) continue;
     if (path.startsWith("/garden/")) continue;
     sitemap.push({ loc: `${SITE}${path}`, lastmod: dated.get(path) });
   }
   write(join(out, "sitemap.xml"), r.sitemapXml(sitemap));
   write(join(out, "robots.txt"), r.robotsTxt(SITE));
+  // REP '$' ends an exact match. A literal '?' admits query strings on the
+  // same resource, including the homepage, without matching child files.
+  const rightsPaths = [...resources].sort().flatMap(path => [path + "$", path + "?"]);
+  write(join(out, ".well-known", "tdmrep.json"), r.tdmRep(rightsPaths));
+  write(join(out, "license.xml"), r.rslLicense(SITE, siteText.links.email, rightsPaths));
+  write(join(out, "trust.txt"), "datatrainingallowed=no\n");
   // The workflow uploads this separately from the website (task 0004, ADR 0020).
   if (socialManifest) {
     try {

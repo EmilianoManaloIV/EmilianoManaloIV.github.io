@@ -780,7 +780,9 @@ test("the sitemap is sorted, escaped, and dated where known; robots points at it
   assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
   assert.ok(xml.indexOf("s.example/?a=1&amp;b=2") < xml.indexOf("s.example/rd/"));
   assert.match(xml, /<url><loc>https:\/\/s\.example\/rd\/<\/loc><lastmod>2026-10-18<\/lastmod><\/url>/);
-  assert.equal(robotsTxt("https://s.example"), "User-agent: *\nAllow: /\n\nSitemap: https://s.example/sitemap.xml\n");
+  // Task 0042 adds crawler-specific groups; sitemap discovery must still use the supplied origin.
+  assert.deepEqual(robotsTxt("https://s.example").split(/\r?\n/).filter((line) => /^Sitemap:/i.test(line)),
+    ["Sitemap: https://s.example/sitemap.xml"]);
 });
 
 // == Opinion posts (ADR 0013)

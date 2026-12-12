@@ -21,6 +21,18 @@ For how the site was made and how it works inside, see the [README](../README.md
 - [Moderate comments and signatures](#moderate-comments-and-signatures)
 - [If something doesn't show up](#if-something-doesnt-show-up)
 
+## AI training requests and search
+
+The same email route handles data-broker requests. The public terms require prior written permission for collection from this site for profiling, enrichment, resale, licensing or onward supply. Ask the broker to identify the data, intended recipients and proposed use. The HTML rights statement repeats the reservation and the RSL terms link points to the full policy. The AI-specific protocols describe AI uses. Publishing these terms does not submit an opt-out or deletion request to an individual broker.
+
+Publishing an R&D entry or project applies the site’s rights notice on the next build. Ordinary search engines can index the page and show a link and snippet. The owner reserves AI training and other stated uses of their original content. Anyone seeking a license should email the contact shown on the site and obtain written permission before using it. Changing the **Email** line in `site-text.md` updates the contact on the next build.
+
+If someone requests permission, ask which works or URLs they want to use, for what purpose, with which model, and for how long. Keep a copy of any written agreement. A request by itself grants no permission. Works credited to someone else, public-domain material, visitor contributions and independently licensed assets retain their own rights. Copies posted directly on GitHub or social platforms are served from other domains.
+
+**Check after deployment.** Open a newly published article and follow its rights notice to the email link. Check `/robots.txt`, `/license.xml`, `/trust.txt` and `/.well-known/tdmrep.json` on the live origin. The last address must return JSON, including the leading dot in its directory name. Check a normal search crawler and a named training crawler separately when changing the robots groups. Keep the sitemap and existing share previews accessible. These controls declare permissions to cooperating crawlers. They cannot guarantee that all copies are excluded from training or remove material previously collected.
+
+**Photos, video and downloadable documents.** A website-level declaration does not travel inside a downloaded file. For a photo or video you control, use a metadata editor that supports the IPTC/PLUS **Data Mining** field. Select **Prohibited except for search engine indexing**, add the owner’s copyright notice, export a copy, then reopen the exported file and verify both fields. For signed media, include the CAWG training/mining assertion in the authorized signing workflow and validate the exported manifest and signature. For an owner-controlled PDF or EPUB, set the TDMRep reservation to `1` in the format-specific embedded metadata, then inspect the published copy. Preserve source masters, existing signatures and credits. Check permission with the photographer or other rights holder before tagging someone else’s work. [IPTC photo metadata guide](https://www.iptc.org/std/photometadata/documentation/userguide/) · [CAWG signing assertion](https://cawg.io/training-and-data-mining/1.1/) · [TDMRep](https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240510/)
+
 ## Edit your site text
 
 Your bio, values, education, experience, landing page copy, footer tagline, and contact links live in [`site-text.md`](../site-text.md).

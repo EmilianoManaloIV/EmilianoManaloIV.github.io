@@ -1016,7 +1016,18 @@ export function headExtras(html, { site, shareImage = false, articleImage, touch
     );
   }
   if (touchIcon) out = out.replace(/(<link rel="icon"[^>]*>)/, (tag) => `${tag}\n  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">`);
-  return out;
+  // Redirects retain their preview metadata and noindex (task 0042, ADR 0025).
+  if (out.includes('<meta http-equiv="refresh"')) return out;
+  const robots = "noarchive, noai, noimageai";
+  const hidden = '<meta name="robots" content="noindex">';
+  const rights = [
+    '<meta name="dcterms.rights" content="Prior written permission is required for AI training, AI indexing or generative input using original work, and for data brokers to collect the publisher’s information for profiling, enrichment, resale, licensing or onward supply. Third-party rights, separate licenses and uses permitted by law are preserved.">',
+    '<meta name="tdm-reservation" content="1">',
+    `<link rel="license" type="application/rsl+xml" href="${escapeHtml(site)}/license.xml">`,
+  ];
+  if (out.includes(hidden)) out = out.replace(hidden, `<meta name="robots" content="noindex, ${robots}">`);
+  else rights.push(`<meta name="robots" content="${robots}">`);
+  return out.replace("</head>", () => rights.join("\n  ") + "\n</head>");
 }
 
 const xmlEscape = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -1029,4 +1040,46 @@ export function sitemapXml(entries) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }
 
-export const robotsTxt = (site) => `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`;
+export function tdmRep(rightsPaths) {
+  const rules = rightsPaths.map(location => ({ location, "tdm-reservation": 1 }));
+  return JSON.stringify(rules, null, 2) + "\n";
+}
+
+// RSL §3.5 makes a permits list exhaustive. Enumerating the restricted uses
+// under §3.6 leaves ordinary search, feed readers and social previews available.
+export function rslLicense(site, email, rightsPaths) {
+  const entries = rightsPaths.map(path => `  <content url="${escapeHtml(path)}">
+    <license>
+      <prohibits type="usage">ai-train ai-index ai-input</prohibits>
+      <legal type="contact">mailto:${xmlEscape(email)}</legal>
+    </license>
+    <terms>${xmlEscape(site)}/about/#rights</terms>
+  </content>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rsl xmlns="https://rslstandard.org/rsl">
+${entries.join("\n")}
+</rsl>
+`;
+}
+
+export const robotsTxt = (site) => `# Publisher's original material. Third-party licenses and legal exceptions apply.
+License: ${site}/license.xml
+
+User-agent: *
+Content-Signal: search=yes, ai-input=no, ai-train=no
+Allow: /
+
+# Model training and generative use. Search and link previews use the group above.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+Disallow: /
+Allow: /assets/fonts/
+Allow: /license.xml$
+Allow: /.well-known/tdmrep.json$
+Allow: /trust.txt$
+
+Sitemap: ${site}/sitemap.xml
+`;
